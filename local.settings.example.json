@@ -1,0 +1,11 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "FUNCTIONS_WORKER_RUNTIME": "python",
+    "TRANSLINK_API_KEY": "",
+    "MONGO_URL": "",
+    "MONGO_DATABASE": "vancouver_transit",
+    "MONGO_COLLECTION": "vehicle_positions"
+  }
+}

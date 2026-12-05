@@ -1,0 +1,11 @@
+.git/
+.github/
+.gitattributes
+.gitignore
+.env
+.venv/
+.python_packages/
+__pycache__/
+local.settings.json
+local.settings.example.json
+README.md

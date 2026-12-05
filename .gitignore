@@ -1,6 +1,5 @@
-output/
+local.settings.json
+.env
+.venv/
+.python_packages/
 __pycache__/
-historical speed data/
-service_account.json
-output/
-google_transit/
