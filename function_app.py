@@ -39,13 +39,34 @@ def collect_vehicle_positions(timer: func.TimerRequest) -> None:
     if timer.past_due:
         logging.warning("Vancouver vehicle position poll started late")
 
-    api_key = os.environ.get("TRANSLINK_API_KEY")
-    if not api_key or not os.environ.get("MONGO_URL"):
-        raise RuntimeError("Set TRANSLINK_API_KEY and MONGO_URL before polling")
+    missing_settings = [
+        name for name in ("TRANSLINK_API_KEY", "MONGO_URL")
+        if not os.getenv(name, "").strip()
+    ]
+    if missing_settings:
+        message = (
+            f"Vehicle poll skipped because these app settings are missing or blank: "
+            f"{', '.join(missing_settings)}. Add them under Environment variables "
+            "in the Azure Function App and save."
+        )
+        logging.error(message)
+        raise RuntimeError(message)
+
+    try:
+        documents = scrape_vehicle_positions(os.environ["TRANSLINK_API_KEY"].strip())
+    except (RuntimeError, ValueError) as error:
+        message = f"Could not collect a TransLink snapshot. {error}. No rows were sent to MongoDB."
+        logging.error(message)
+        raise RuntimeError(message) from None
+
+    logging.info(
+        "TransLink poll succeeded. Received and decoded %d vehicle observations.",
+        len(documents),
+    )
 
     operations = [
         UpdateOne({"_id": document["_id"]}, {"$setOnInsert": document}, upsert=True)
-        for document in scrape_vehicle_positions(api_key)
+        for document in documents
     ]
     if not operations:
         logging.info("Vancouver feed contained no vehicle observations")
@@ -54,9 +75,18 @@ def collect_vehicle_positions(timer: func.TimerRequest) -> None:
     try:
         result = vehicle_collection().bulk_write(operations, ordered=False)
     except PyMongoError as error:
-        raise RuntimeError(f"MongoDB vehicle write failed ({type(error).__name__})") from None
+        message = (
+            f"Fetched {len(operations)} vehicle observations from TransLink, but MongoDB "
+            f"could not confirm the full write ({type(error).__name__}). "
+            "Check that MONGO_URL is valid and the database user has write access "
+            "from the Function App."
+        )
+        logging.error(message)
+        raise RuntimeError(message) from None
     logging.info(
-        "Stored %d new vehicle observations out of %d in the feed",
-        result.upserted_count,
+        "Stored TransLink snapshot in MongoDB. Received %d vehicle observations, "
+        "inserted %d, and found %d already stored.",
         len(operations),
+        result.upserted_count,
+        result.matched_count,
     )
