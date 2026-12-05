@@ -1,6 +1,9 @@
-name: Deploy Azure Function
+name: Build and deploy Python project to Azure Function App - van-bsr-x
 
 on:
+  push:
+    branches:
+      - codex/vancouverr
   workflow_dispatch:
 
 permissions:
@@ -18,16 +21,16 @@ jobs:
           mkdir -p "$RUNNER_TEMP/function-package"
           cp host.json function_app.py scraper.py requirements.txt "$RUNNER_TEMP/function-package/"
 
-      - name: Sign in to Azure
+      - name: Login to Azure
         uses: azure/login@v2
         with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_7EC5479EAC5B4F42A2F77B72E9411030 }}
+          tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_407D0BB98D284756A1811B9BBB590842 }}
+          subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_EC8FA4836AA84AD5A5C9DF484517476C }}
 
-      - name: Deploy to Flex Consumption
+      - name: Deploy to Azure Functions
         uses: Azure/functions-action@v1
         with:
-          app-name: ${{ vars.AZURE_FUNCTION_APP_NAME }}
+          app-name: van-bsr-x
           package: ${{ runner.temp }}/function-package
           remote-build: true

@@ -14,12 +14,9 @@ To test the timer and MongoDB writes locally, use Azure Functions Core Tools v4 
 
 ## Deploy
 
-The manual **Deploy Azure Function** GitHub Actions workflow publishes to an existing Python 3.12 Azure Functions v4 app on Linux Flex Consumption. It packages the two Python files, `host.json`, and `requirements.txt`, then asks Azure to build the dependencies on Linux.
+The GitHub Actions workflow deploys pushes to `codex/vancouverr` to the Linux Flex Consumption app `van-bsr-x`. It stages the two Python files, `host.json`, and `requirements.txt`, then uses Azure remote build to install Python dependencies. It reuses the GitHub OIDC secrets created by Azure Deployment Center.
 
-1. Configure an Azure identity with GitHub OIDC federation for the deployment branch and grant it the Website Contributor role on the Function App.
-2. In GitHub Actions repository variables, set `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, and `AZURE_FUNCTION_APP_NAME`.
-3. Set the runtime values below in the Azure Function App settings. The timer uses the app's configured host storage connection.
-4. Once the workflow file is on the repository's default branch, select **Deploy Azure Function** in GitHub Actions, choose the deployment branch, and run the workflow.
+Set the runtime values below in the Azure Function App settings. The timer uses the app's configured host storage connection. After deployment, check for `collect_vehicle_positions` under **Functions** in the Azure portal.
 
 [Microsoft's GitHub Actions setup guide](https://learn.microsoft.com/azure/azure-functions/functions-how-to-github-actions?pivots=method-manual&tabs=linux%2Cpython)
 
