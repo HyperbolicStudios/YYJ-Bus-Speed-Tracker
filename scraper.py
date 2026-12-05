@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from hashlib import sha256
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 from google.protobuf.json_format import MessageToDict
 from google.protobuf.message import DecodeError
@@ -17,8 +17,15 @@ MAX_FEED_BYTES = 15 * 1024 * 1024
 
 
 def download_feed(url):
+    request = Request(
+        url,
+        headers={
+            "User-Agent": "YYJ-Bus-Speed-Tracker/1.0",
+            "Accept": "application/x-protobuf, application/octet-stream, */*",
+        },
+    )
     try:
-        with urlopen(url, timeout=5) as response:
+        with urlopen(request, timeout=5) as response:
             payload = response.read(MAX_FEED_BYTES + 1)
     except HTTPError as error:
         raise RuntimeError(f"GTFS feed returned HTTP {error.code}") from None
