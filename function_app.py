@@ -27,7 +27,7 @@ def vehicle_collection():
 
 
 @app.timer_trigger(
-    schedule="*/10 * * * * *",
+    schedule="*/15 * * * * *",
     arg_name="timer",
     run_on_startup=False,
     use_monitor=False,
