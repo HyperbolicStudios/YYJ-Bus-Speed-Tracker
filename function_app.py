@@ -16,7 +16,7 @@ VANCOUVER = ZoneInfo("America/Vancouver")
 
 def in_peak_window(now: datetime) -> bool:
     local_time = now.astimezone(VANCOUVER).time()
-    return time(16, 0) <= local_time < time(18, 0)
+    return time(15, 0) <= local_time < time(19, 0)
 
 
 @lru_cache(maxsize=1)
