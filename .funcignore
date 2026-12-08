@@ -1,5 +1,7 @@
 .git/
 .github/
+figures/
+AGENTS.md
 .gitattributes
 .gitignore
 .env

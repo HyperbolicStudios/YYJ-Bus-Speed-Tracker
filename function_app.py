@@ -5,6 +5,7 @@ from functools import lru_cache
 from zoneinfo import ZoneInfo
 
 import azure.functions as func
+from bson import Binary
 from pymongo import MongoClient, UpdateOne
 from pymongo.errors import PyMongoError
 
@@ -24,6 +25,37 @@ def vehicle_collection():
     client = MongoClient(os.environ["MONGO_URL"], timeoutMS=5000)
     database = client[os.getenv("MONGO_DATABASE", "vancouver_transit")]
     return database[os.getenv("MONGO_COLLECTION", "vehicle_positions")]
+
+
+def compact_snapshot(documents):
+    feed_hash = documents[0]["_id"].split(":", 1)[0]
+    snapshot_id = bytes.fromhex(feed_hash)[:16]
+    rows = []
+    for document in documents:
+        _, index = document["_id"].split(":", 1)
+        vehicle = document.get("vehicle", {})
+        trip = document.get("trip", {})
+        position = document.get("position", {})
+        fields = {
+            "_id": Binary(snapshot_id + int(index).to_bytes(4, "big")),
+            "vehicle_id": vehicle.get("id"),
+            "trip_id": trip.get("trip_id"),
+            "route_id": trip.get("route_id"),
+            "service_date": trip.get("start_date"),
+            "trip_start_time": trip.get("start_time"),
+            "vehicle_timestamp": document.get("vehicle_timestamp"),
+            "latitude": position.get("latitude"),
+            "longitude": position.get("longitude"),
+        }
+        rows.append({key: value for key, value in fields.items() if value is not None})
+    snapshot = {
+        "_id": Binary(snapshot_id),
+        "feed_hash": feed_hash,
+        "feed_timestamp": documents[0]["feed_timestamp"],
+        "fetched_at": documents[0]["fetched_at"],
+        "vehicle_count": len(rows),
+    }
+    return snapshot, rows
 
 
 @app.timer_trigger(
@@ -64,16 +96,21 @@ def collect_vehicle_positions(timer: func.TimerRequest) -> None:
         len(documents),
     )
 
-    operations = [
-        UpdateOne({"_id": document["_id"]}, {"$setOnInsert": document}, upsert=True)
-        for document in documents
-    ]
-    if not operations:
+    if not documents:
         logging.info("Vancouver feed contained no vehicle observations")
         return
 
+    snapshot, rows = compact_snapshot(documents)
+    operations = [
+        UpdateOne({"_id": row["_id"]}, {"$setOnInsert": row}, upsert=True) for row in rows
+    ]
     try:
-        result = vehicle_collection().bulk_write(operations, ordered=False)
+        collection = vehicle_collection()
+        snapshots = collection.database[f"{collection.name}_snapshots"]
+        snapshot_filter = {"_id": snapshot["_id"], "feed_hash": snapshot["feed_hash"]}
+        snapshots.update_one(snapshot_filter, {"$setOnInsert": snapshot}, upsert=True)
+        result = collection.bulk_write(operations, ordered=False)
+        snapshots.update_one(snapshot_filter, {"$set": {"complete": True}})
     except PyMongoError as error:
         message = (
             f"Fetched {len(operations)} vehicle observations from TransLink, but MongoDB "

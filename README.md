@@ -1,10 +1,14 @@
 # Vancouver vehicle position collector
 
-This Python Azure Function fetches the [TransLink GTFS Realtime vehicle position feed](https://www.translink.ca/about-us/doing-business-with-translink/app-developer-resources/gtfs/gtfs-realtime). Each vehicle-position entity becomes its own MongoDB document. A feed with 500 vehicle positions can add 500 documents in one bulk write. The document ID combines the feed hash and the entity's position in the feed, so reprocessing an identical response preserves existing observations.
+This Python Azure Function fetches the [TransLink GTFS Realtime vehicle position feed](https://www.translink.ca/about-us/doing-business-with-translink/app-developer-resources/gtfs/gtfs-realtime). It writes one compact MongoDB document for each vehicle-position entity.
 
-Each document retains the supplied GTFS fields, including `vehicle.id`, `trip.trip_id`, `trip.route_id`, and `position.latitude` and `position.longitude` when present. For a later static data join, use `trip.trip_id` and the UTC `feed_timestamp`, falling back to `fetched_at` if the feed omits its timestamp. The vehicle's own reported time is available as `vehicle_timestamp` when supplied.
+Vehicle documents store `vehicle_id`, `trip_id`, `route_id`, `service_date`, `trip_start_time`, `vehicle_timestamp`, `latitude`, and `longitude` when supplied. Use the raw trip ID and service date for the static GTFS join. Use the vehicle timestamp for movement and schedule comparisons.
+
+The companion collection, `vehicle_positions_snapshots` by default, stores the full feed hash, feed timestamp, fetch time, and vehicle count once per snapshot. A new vehicle document's binary `_id` begins with the 16-byte snapshot ID and ends with the 4-byte entity index. Retrying an identical feed reuses the same IDs. The collector marks the snapshot `complete` after MongoDB confirms the vehicle writes. Compacted historical vehicle rows keep their original string IDs, whose prefix is the full feed hash. Their snapshot counts reflect the rows present at migration. The standalone scraper still returns the decoded feed for local inspection.
 
 ## Run locally
+
+The [Route 240 figure index](figures/route-240/index.html) opens standalone charts and maps from the checkout. Interactive maps use online Leaflet and Mapbox resources.
 
 For a practice run against BC Transit, run `python scraper.py --bct` after installing the dependencies. This uses the BC Transit operator 48 feed without an API key and prints the rows without writing to MongoDB.
 
