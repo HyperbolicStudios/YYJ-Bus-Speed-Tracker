@@ -10,7 +10,17 @@
   body { margin:0; padding:1rem; font:1rem system-ui,sans-serif; background:#181b20; color:#f3f5f8 }
   main { max-width:1200px; margin:auto }
   h1 { font-size:1.35rem; margin:0 0 .5rem }
-  .legend { display:flex; flex-wrap:wrap; gap:.65rem; margin:.65rem 0 }
+  .legend {
+    display:grid; gap:.35rem; padding:.7rem .85rem;
+    background:rgba(24,27,32,.93); border:1px solid #ffffff30;
+    border-radius:10px; box-shadow:0 3px 14px #0005;
+    font:13px/1.35 system-ui,sans-serif; color:#f3f5f8;
+  }
+  .legend span { display:flex; align-items:center }
+  .legend span:first-child { font-weight:600; margin-bottom:.15rem; max-width:16em; text-wrap:balance }
+  @media (max-width:480px) {
+    .legend { font-size:11px; gap:.2rem; padding:.5rem }
+  }
   .legend .swatch::before { content:""; display:inline-block; width:.65em; height:.65em; margin-right:.3em; border-radius:50%; background:var(--swatch) }
   #map { height:clamp(350px,75vh,780px); background:#242832 }
 </style>
@@ -21,13 +31,12 @@
   <p><label>Highlight trip <select id="trip"><option value="">All trips</option></select></label></p>
   <div id="map" aria-label="Interactive map of route 240, with GPS positions colored by delay change since the previous observation"></div>
   <div class="legend" aria-label="Delay change legend">
-    <span>Change since previous point:</span>
+    <span>Change in Delay since previous GPS observation</span>
     <span class="swatch" style="--swatch:#45db6e">Recovered &gt;0.25 min</span>
     <span class="swatch" style="--swatch:#ffdf3d">Within ±0.25 min</span>
     <span class="swatch" style="--swatch:#ff5151">Added &gt;0.25 min</span>
     <span class="swatch" style="--swatch:#777b85">No comparison</span>
     <span><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJiIiB4MT0iLjE0NyIgeTE9Ii44MDIiIHgyPSIuNjI1IiB5Mj0iLS4wNjQiIGdyYWRpZW50VW5pdHM9Im9iamVjdEJvdW5kaW5nQm94Ij48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmMmYyZjIiLz48c3RvcCBvZmZzZXQ9Ii41MTEiIHN0b3AtY29sb3I9IiNmZmYiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNjY2MiLz48L2xpbmVhckdyYWRpZW50PjxjbGlwUGF0aCBpZD0iYSI+PHBhdGggZD0iTTAgMGg2NHY2NEgweiIvPjwvY2xpcFBhdGg+PC9kZWZzPjxnIGNsaXAtcGF0aD0idXJsKCNhKSI+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iMzIiIGZpbGw9IiMwMzYiLz48cGF0aCBmaWxsPSIjMDA4MGM1IiBkPSJNMTIuNjI3IDEzLjA3N2gzNy43Njd2MzcuNzY3SDEyLjYyN3oiLz48cGF0aCBkPSJNMjguMTUgMjUuNjYxYS4yNTcuMjU3IDAgMCAxIC4xODMuMDc1LjQ4Mi40ODIgMCAwIDEgLjA3NC4xODJ2MTguMDE3YS4yNTguMjU4IDAgMCAwIC4wNzYuMTgxLjI1NC4yNTQgMCAwIDAgLjE4MS4wNzZoNS4zNTVhLjI1Ny4yNTcgMCAwIDAgLjE4LS4wNzYuMjY5LjI2OSAwIDAgMCAuMDc0LS4xODFWMjUuOTE4YS4yNjcuMjY3IDAgMCAxIC4wNzMtLjE4Mi40NzYuNDc2IDAgMCAxIC4xODEtLjA3NWg2LjA2N2EuMjU0LjI1NCAwIDAgMCAuMjUxLS4yMDdsLjktNC43YS4yNjQuMjY0IDAgMCAwLS4wNTMtLjIxMi4yNTcuMjU3IDAgMCAwLS4yLS4wOTNIMjEuOTY4YS4yNi4yNiAwIDAgMC0uMTgzLjA3NS4yNjEuMjYxIDAgMCAwLS4wNzQuMTgxdjQuN2EuMjU5LjI1OSAwIDAgMCAuMDc0LjE4LjI2LjI2IDAgMCAwIC4xODMuMDc1WiIgZmlsbD0idXJsKCNiKSIvPjxwYXRoIGQ9Ik0zNC4yNzMgMjUuOTIxYS4yNi4yNiAwIDAgMSAuMjYtLjI2aDYuMDYxYS4yNTQuMjU0IDAgMCAwIC4yNTEtLjIwN2wuOS00LjdhLjI2NC4yNjQgMCAwIDAtLjA1My0uMjEyLjI1Ny4yNTcgMCAwIDAtLjItLjA5M0gyMS45NjhhLjI2LjI2IDAgMCAwLS4xODMuMDc1LjI2MS4yNjEgMCAwIDAtLjA3NC4xODF2NC43YS4yNTkuMjU5IDAgMCAwIC4wNzQuMTguMjYuMjYgMCAwIDAgLjE4My4wNzVoNi4xNzlhLjI2LjI2IDAgMCAxIC4yNi4yNnYxOC4wMTVhLjI1OC4yNTggMCAwIDAgLjA3Ni4xODEuMjU0LjI1NCAwIDAgMCAuMTgxLjA3Nmg1LjM1NWEuMjU3LjI1NyAwIDAgMCAuMTgtLjA3Ni4yNjkuMjY5IDAgMCAwIC4wNzQtLjE4MVoiIGZpbGw9IiNmZmYiLz48L2c+PC9zdmc+Cg==" alt="" width="16" height="16" style="vertical-align:middle"> Scheduled stop</span>
-    <span>White line: selected trip · dashed across GPS gaps over 90 s</span>
   </div>
   <p id="status" role="status">Loading map…</p>
 </main>
@@ -40,6 +49,13 @@
     const { points, lines, trips, stops } = JSON.parse(document.getElementById("route-data").textContent);
     const map = L.map("map", { preferCanvas: true })
       .fitBounds([...points.map(([lon, lat]) => [lat, lon]), ...stops.map(stop => [stop.lat, stop.lon])], { padding: [32, 32] });
+    const legend = L.control({ position: "topright" });
+    legend.onAdd = () => {
+      const panel = document.querySelector(".legend");
+      L.DomEvent.disableClickPropagation(panel);
+      return panel;
+    };
+    legend.addTo(map);
     const tiles = L.tileLayer("https://api.mapbox.com/styles/v1/markedwardson/cmizdb25m005l01sl7lkgboa4/tiles/512/{z}/{x}/{y}?access_token=pk.eyJ1IjoibWFya2Vkd2FyZHNvbiIsImEiOiJjbDNjaml3bzcwNGgzM2Nva3QyNTh6ZGVrIn0.wEIplJjnGrgdPzAK0P8jnA", {
       tileSize: 512,
       zoomOffset: -1,
