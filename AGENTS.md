@@ -39,6 +39,14 @@ The public Route 240, Lynn Valley / Downtown, maps to GTFS `route_id = "6682"` i
 
 ## Gate-to-Gate Study
 
+The reproducible analysis is in [analysis/gate_to_gate.py](analysis/gate_to_gate.py), with the standalone chart template in [analysis/gate_to_gate.html](analysis/gate_to_gate.html). From the repo root, run:
+
+```powershell
+python analysis/gate_to_gate.py path/to/route-240.ndjson path/to/translink-static-analysis.zip --output figures/route-240/route-240-gate-travel-times-preview.html
+```
+
+Use a MongoDB NDJSON export with vehicle timestamps and the static GTFS ZIP covering its service dates. The script accepts both the original nested and compact row schemas, reads only the provided files, and prints gate-crossing coverage by direction. It needs Python 3.10+ and the `America/Vancouver` time zone database (`tzdata` on Windows if needed). The two input files are listed in **Local Analysis Files** below.
+
 - West gate: **W Keith Road and Forbes Avenue**, longitude `-123.08486540`, latitude `49.32002256`.
 - East gate: **East Grand Boulevard and E 17th Street**, longitude `-123.05632328`, latitude `49.32397985`. Use the intersection on East Grand Boulevard where the bus runs. There is a separate intersection at West Grand Boulevard.
 - Use eastbound **Forbes to East Grand** and westbound **East Grand to Forbes**. First-gate departure in the chart means estimated passage through the entry intersection.
@@ -66,7 +74,7 @@ The analysis inputs and editable originals below are on the original Windows dev
 | `route-240-leaflet.html`, `route-240-timing-points.html` | Raw route positions and exact scheduled timepoints |
 | `vehicle-positions-before-compaction.bson.gz` | Verified pre-migration backup of the whole vehicle collection, including retired fields. Uncompressed BSON SHA-256: `32ebd7ec6b0463bc7fc49f090b0f8837cbb10c55a75060e76e7e05a070fdc095`. |
 
-The analysis was run with one-off Python commands. Use the saved extracts, methodology above, and embedded chart data to reproduce the work. The collector repo contains no analysis pipeline or map build.
+The gate-to-gate analysis has a repository script. Other map analyses were run as one-off commands. Use the saved extracts and methodology above for those views.
 
 ## Presentation Preferences
 

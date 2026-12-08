@@ -10,6 +10,8 @@ The companion collection, `vehicle_positions_snapshots` by default, stores the f
 
 The [Route 240 figure index](figures/route-240/index.html) opens standalone charts and maps from the checkout. Interactive maps use online Leaflet and Mapbox resources.
 
+To rebuild the Route 240 gate-to-gate chart, run `python analysis/gate_to_gate.py <observations.ndjson> <static-gtfs.zip> --output figures/route-240/route-240-gate-travel-times-preview.html`. Use a MongoDB export with vehicle timestamps and the matching TransLink static schedule. [AGENTS.md](AGENTS.md#gate-to-gate-study) documents the gate locations, crossing rules, and chart aggregation.
+
 For a practice run against BC Transit, run `python scraper.py --bct` after installing the dependencies. This uses the BC Transit operator 48 feed without an API key and prints the rows without writing to MongoDB.
 
 Use Python 3.12 and install the dependencies with `python -m pip install -r requirements.txt`. Set `TRANSLINK_API_KEY` in your shell and run `python scraper.py`. This fetches once at any time and prints the per-vehicle documents as JSON. You can also import `scrape_vehicle_positions(api_key)` from `scraper.py` to get the documents as Python dictionaries. The standalone scraper requires only the TransLink key.
