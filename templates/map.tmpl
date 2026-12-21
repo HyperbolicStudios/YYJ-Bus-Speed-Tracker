@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAP_TITLE</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+FONT_FACE
+  body, .leaflet-container, .leaflet-container button,
+  .leaflet-container a, .leaflet-tooltip, .leaflet-popup-content {
+    font-family:"Noto Sans",sans-serif;
+  }
+
+  body { margin:0; padding:1rem; font-size:1rem; background:#fff; color:#181b20 }
+  main { max-width:1200px; margin:auto }
+  header { text-align:center; margin-bottom:1rem }
+  h1 { font-size:1.25rem; line-height:1.4; font-weight:400; margin:0 }
+  header p { font-size:.875rem; color:#505963; margin:.25rem 0 0 }
+  .legend {
+    display:grid; gap:.35rem; padding:.7rem .85rem;
+    background:rgba(24,27,32,.93); border:1px solid #ffffff30;
+    border-radius:10px; box-shadow:0 3px 14px #0005;
+    font-size:13px; line-height:1.35; color:#f3f5f8;
+  }
+  .legend span { display:flex; align-items:center }
+  .legend span:first-child { font-weight:600; margin-bottom:.15rem; max-width:16em; text-wrap:balance }
+  @media (max-width:480px) {
+    .legend { font-size:11px; gap:.2rem; padding:.5rem }
+  }
+  .legend .swatch::before { content:""; display:inline-block; width:.65em; height:.65em; margin-right:.3em; border-radius:50%; background:var(--swatch) }
+  #map { height:clamp(350px,75vh,780px); background:#242832 }
+  #status, footer { text-align:center }
+  footer { max-width:64rem; margin-inline:auto; text-wrap:balance; font-size:.85rem; line-height:1.5; color:#505963 }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>MAP_TITLE</h1>
+    <p>DATE_LABEL</p>
+  </header>
+  <div id="map" aria-label="Interactive map of route 240, with GPS positions colored by delay change since the previous observation"></div>
+  <div class="legend" aria-label="Delay change legend">
+    MAP_LEGEND
+    <span><img src="STOP_ICON" alt="" width="16" height="16" style="vertical-align:middle"> Scheduled stop</span>
+  </div>
+  <p id="status" role="status">Loading map…</p>
+  <footer><em>Some of the data used in this product or service is provided by permission of TransLink. TransLink assumes no responsibility for the accuracy or currency of the Data used in this product or service</em></footer>
+</main>
+<script type="application/json" id="route-data">PAYLOAD</script>
+<script>
+  // A collapsed notebook view has no size until the reader expands it.
+  const observer = new ResizeObserver(() => {
+    if (!document.getElementById("map").clientWidth) return;
+    observer.disconnect();
+    drawMap();
+  });
+  observer.observe(document.getElementById("map"));
+
+  function drawMap() {
+  const status = document.getElementById("status");
+  if (!window.L) {
+    status.textContent = "Leaflet could not load. Check your connection and refresh.";
+  } else {
+    const { points, lines, trips, stops, single, threshold, gapLimit } = JSON.parse(document.getElementById("route-data").textContent);
+    const map = L.map("map", { preferCanvas: true });
+    if (single) {
+      map.fitBounds([...points.map(([lon,lat]) => [lat,lon]), ...stops.map(s => [s.lat,s.lon])],
+                    {paddingTopLeft:[32,32], paddingBottomRight:[180,32]});
+    } else {
+      map.setView([49.3226407, -123.0715383], 17);
+    }
+    const legend = L.control({ position: "topright" });
+    legend.onAdd = () => {
+      const panel = document.querySelector(".legend");
+      L.DomEvent.disableClickPropagation(panel);
+      return panel;
+    };
+    legend.addTo(map);
+    const tiles = L.tileLayer("https://api.mapbox.com/styles/v1/markedwardson/cmizdb25m005l01sl7lkgboa4/tiles/512/{z}/{x}/{y}?access_token=pk.eyJ1IjoibWFya2Vkd2FyZHNvbiIsImEiOiJjbDNjaml3bzcwNGgzM2Nva3QyNTh6ZGVrIn0.wEIplJjnGrgdPzAK0P8jnA", {
+      tileSize: 512,
+      zoomOffset: -1,
+      maxZoom: 20,
+      attribution: '&copy; <a href="https://www.mapbox.com/about/maps/">Mapbox</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
+    const fallback = L.layerGroup(lines.map(([coast, coordinates]) => L.polyline(
+      coordinates.map(([lon, lat]) => [lat, lon]),
+      { color: coast ? "#a4aab5" : "#737c90", opacity: .55, weight: 1, interactive: false }
+    ))).addTo(map);
+    map.attributionControl.addAttribution("Route geometry: TransLink");
+    tiles.once("tileload", () => {
+      map.removeLayer(fallback);
+      map.attributionControl.removeAttribution("Route geometry: TransLink");
+    });
+    map.createPane("trip-trace");
+    map.getPane("trip-trace").style.zIndex = "390";
+    const traceRenderer = L.svg({ pane: "trip-trace" });
+    const traces = L.layerGroup().addTo(map);
+    const observations = L.layerGroup().addTo(map);
+    const stopOverlay = L.layerGroup().addTo(map);
+    map.createPane("scheduled-stops");
+    map.getPane("scheduled-stops").style.zIndex = "450";
+    const stopIcon = L.icon({ iconUrl: "STOP_ICON", iconSize: [16, 16], iconAnchor: [8, 8], popupAnchor: [0, -8] });
+
+    let selectedTrip = "";
+    let activeMarker = null;
+    function clearTrace() {
+      if (selectedTrip === "") return;
+      selectedTrip = "";
+      showPoints();
+    }
+
+    function showPoints(clickedPoint) {
+      activeMarker = null;
+      traces.clearLayers();
+      observations.clearLayers();
+      stopOverlay.clearLayers();
+      const selected = single ? "0" : selectedTrip;
+      const visible = selected === "" ? points : points.filter(point => String(point[8]) === selected);
+      if (selected !== "") {
+        for (let i = 1; i < visible.length; i++) {
+          const previous = visible[i - 1];
+          const current = visible[i];
+          L.polyline([[previous[1], previous[0]], [current[1], current[0]]], {
+            pane: "trip-trace", renderer: traceRenderer, color: "#f2f6ff", weight: 3,
+            opacity: current[6] > gapLimit ? .55 : .88,
+            dashArray: current[6] > gapLimit ? "5 6" : null, interactive: false
+          }).addTo(traces);
+        }
+      }
+
+      function priority(point) {
+        const emphasis = selected !== "" && String(point[8]) === selected ? 3 : 0;
+        return emphasis + (point[5] === null ? 0 : Math.abs(point[5]) <= threshold ? 1 : 2);
+      }
+      const ranked = points.slice().sort((a, b) => priority(a) - priority(b));
+      let popupMarker;
+      for (const point of ranked) {
+        const [lon, lat, vehicle, time, delay, change, interval, prior, trip] = point;
+        const highlighted = selected !== "" && String(trip) === selected;
+        const dimmed = selected !== "" && !highlighted;
+        const band = delay === null ? -1 : Math.min(4, Math.max(0, Math.floor(delay / 150) - 3));
+        const palette = ["#f0f921", "#f89540", "#cc4778", "#8b0aa5", "#4c02a1"];
+        const color = single ? (palette[band] || "#777b85") : change === null ? "#777b85" :
+          change > threshold ? "#ff5151" : change < -threshold ? "#45db6e" : "#ffdf3d";
+        const absolute = delay === null ? "Schedule estimate unavailable" : delay === 0 ? "On schedule" :
+          `${(Math.abs(delay) / 60).toFixed(1)} min ${delay > 0 ? "behind" : "ahead of"} schedule`;
+        const changeLabel = change === null ? (prior === null ? "First recorded point in trip" : "Comparison unavailable") :
+          change === 0 ? "No change" :
+          `${(Math.abs(change) / 60).toFixed(2)} min ${change > 0 ? "added" : "recovered"} (${Number(Math.abs(change).toFixed(2))} s)`;
+        const details = document.createElement("div");
+        for (const line of [`${trips[trip]} · ${time} PT`, changeLabel,
+          prior === null ? absolute : `Since ${prior} PT · ${interval} s between observations · ${absolute}`]) {
+          const info = document.createElement("div");
+          info.textContent = line;
+          details.append(info);
+        }
+        const marker = L.circleMarker([lat, lon], {
+          radius: highlighted ? 5 : dimmed ? 3 : 4, stroke: !dimmed,
+          color: highlighted ? "#f2f6ff" : "#171923", weight: 1,
+          fillColor: dimmed ? "#b9c1cb" : color, fillOpacity: dimmed ? .22 : 1,
+          bubblingMouseEvents: false
+        }).bindPopup(details, { offset: L.point(0, -34), autoPanPaddingTopLeft: L.point(20, 24) }).addTo(observations);
+        marker.on("click", () => {
+          if (marker === activeMarker) {
+            clearTrace();
+          } else if (!single && selectedTrip !== String(trip)) {
+            selectedTrip = String(trip);
+            showPoints(point);
+          } else {
+            activeMarker = marker;
+          }
+        });
+        marker.on("popupclose", () => queueMicrotask(() => {
+          if (marker === activeMarker && !marker.isPopupOpen()) clearTrace();
+        }));
+        if (point === clickedPoint) popupMarker = marker;
+      }
+      const visibleStops = stops.filter(stop => selected === "" || Object.hasOwn(stop.trips, selected));
+      for (const stop of visibleStops) {
+        const details = document.createElement("div");
+        const name = document.createElement("strong");
+        const times = document.createElement("div");
+        const scheduled = stop.trips[selected];
+        name.textContent = scheduled ? `${scheduled[0]}. ${stop.name}` : stop.name;
+        times.textContent = !scheduled ? `Scheduled stop · ID ${stop.id}` :
+          scheduled[1] === scheduled[2] ? `Scheduled ${scheduled[1]} PT` :
+          `Scheduled arrival ${scheduled[1]} PT · departure ${scheduled[2]} PT`;
+        details.append(name, times);
+        L.marker([stop.lat, stop.lon], {
+          pane: "scheduled-stops", icon: stopIcon, alt: stop.name,
+          bubblingMouseEvents: false
+        }).bindPopup(details).addTo(stopOverlay);
+      }
+      if (popupMarker) {
+        activeMarker = popupMarker;
+        popupMarker.openPopup();
+      }
+      const comparable = visible.filter(point => point[5] !== null).length;
+      status.textContent = `${visible.length.toLocaleString()} observations · ${comparable.toLocaleString()} comparisons · ${visibleStops.length} scheduled stops`;
+    }
+    map.on("click", clearTrace);
+    tiles.on("load", () => document.body.dataset.ready = "yes");
+    showPoints();
+  }
+  }
+</script>
+</body>
+</html>

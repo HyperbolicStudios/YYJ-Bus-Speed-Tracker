@@ -2,3 +2,10 @@ azure-functions>=1.21,<2
 gtfs-realtime-bindings>=3.0,<4
 pymongo>=4.20.2,<5
 tzdata
+
+# Notebook
+pandas>=2.2,<4
+python-dotenv>=1
+shapely>=2,<3
+jupyterlab>=4,<5
+playwright>=1.45,<2

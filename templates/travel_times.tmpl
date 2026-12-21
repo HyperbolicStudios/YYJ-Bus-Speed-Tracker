@@ -1,0 +1,194 @@
+<!doctype html><meta charset="utf-8">
+<style>
+:root { --font-size-base:16px; --background:white; --foreground:#45434d }
+body { margin:16px; background:white }
+h2,h3,p { margin:0 }
+h2 { font-size:20px; line-height:1.4 }
+h3 { font-size:18px; line-height:1.55 }
+.text-small { font-size:14px; line-height:1.5 }
+.text-muted { color:#656975 }
+.viz-row { display:flex; flex-wrap:wrap; gap:12px }
+</style>
+<section id="gate-travel-chart">
+  <header class="usl-header">
+    <div>
+      <h2>Route 240 Travel Time Through the Study Zone</h2>
+      <p class="text-small text-muted">DATE_LABEL</p>
+    </div>
+  </header>
+  <div class="gate-charts">
+    <section>
+      <h3>Westbound · Downtown</h3>
+      <p class="text-small text-muted">Grand Blvd East @ E 17th St to W Keith Rd @ Forbes Ave</p>
+      <svg role="img" data-direction="WB" aria-label="Westbound travel time by departure time"></svg>
+    </section>
+    <section>
+      <h3>Eastbound · Lynn Valley</h3>
+      <p class="text-small text-muted">W Keith Rd @ Forbes Ave to Grand Blvd East @ E 17th St</p>
+      <svg role="img" data-direction="EB" aria-label="Eastbound travel time by departure time"></svg>
+    </section>
+  </div>
+  <div class="viz-row gate-legend text-small" aria-label="Chart legend">
+    <span><i class="gate-key-dot"></i>Observed trip</span>
+    <span><i class="gate-key-line"></i>Observed median</span>
+    <span><i class="gate-key-band"></i>Observed P10–P90</span>
+    <span><i class="gate-key-scheduled"></i>Scheduled median</span>
+  </div>
+  <footer><em>Some of the data used in this product or service is provided by permission of TransLink. TransLink assumes no responsibility for the accuracy or currency of the Data used in this product or service</em></footer>
+  <script type="application/json" id="gate-travel-data">
+    PAYLOAD
+  </script>
+</section>
+<style>
+FONT_FACE
+  :root, body {
+    color-scheme: light !important;
+    --background: #fff;
+    background: #fff;
+  }
+  #gate-travel-chart {
+    width: 75%;
+    margin-inline: auto;
+    --usl-red: #e10000;
+    --usl-ink: light-dark(#45434d, var(--foreground));
+    --usl-observed: light-dark(var(--usl-red), color-mix(in srgb, var(--usl-red) 58%, var(--foreground)));
+    --usl-scheduled: light-dark(#475e6c, #95a3ad);
+    --usl-grid: color-mix(in srgb, #95a3ad 29%, transparent);
+    --usl-band: color-mix(in srgb, #95a3ad 24%, transparent);
+    display: grid;
+    gap: calc(var(--font-size-base) * .7);
+    color: var(--usl-ink);
+    font-family: "Noto Sans", Arial, sans-serif;
+  }
+  #gate-travel-chart .usl-header {
+    text-align: center;
+    padding-top: calc(var(--font-size-base) * .65);
+  }
+  #gate-travel-chart h2 {
+    font-family: inherit;
+    font-weight: 400;
+  }
+  #gate-travel-chart h3 { font-family: inherit; font-weight: 500; }
+  #gate-travel-chart .gate-legend { justify-content: center; }
+  #gate-travel-chart .gate-charts { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--font-size-base) * 1.3); }
+  #gate-travel-chart .gate-charts section { min-width: 0; }
+  @media (max-width: 600px) {
+    #gate-travel-chart { width: 100%; }
+  }
+  #gate-travel-chart .gate-charts h3,
+  #gate-travel-chart .gate-charts p { text-align: center; }
+  #gate-travel-chart svg { display: block; width: 100%; height: 270px; }
+  #gate-travel-chart .gate-axis { fill: var(--usl-ink); }
+  #gate-travel-chart .gate-grid { stroke: var(--usl-grid); stroke-width: 1; }
+  #gate-travel-chart .gate-band { fill: var(--usl-band); pointer-events: none; }
+  #gate-travel-chart .gate-median { stroke: var(--usl-observed); stroke-width: 2.4; }
+  #gate-travel-chart .gate-dot { fill: var(--usl-observed); fill-opacity: .75; stroke: var(--background); stroke-width: 1; }
+  #gate-travel-chart .gate-scheduled { stroke: var(--usl-scheduled); stroke-width: 2; stroke-dasharray: 6 4; }
+  #gate-travel-chart .gate-legend i { display: inline-block; width: 12px; margin-right: 5px; vertical-align: middle; }
+  #gate-travel-chart .gate-key-dot { height: 8px; background: var(--usl-observed); border-radius: 50%; width: 8px !important; }
+  #gate-travel-chart .gate-key-scheduled { border-top: 2px dashed var(--usl-scheduled); }
+  #gate-travel-chart .gate-key-line { border-top: 2px solid var(--usl-observed); }
+  #gate-travel-chart .gate-key-band { height: 10px; background: var(--usl-band); }
+  #gate-travel-chart footer {
+    max-width: 64rem;
+    margin-inline: auto;
+    text-align: center;
+    text-wrap: balance;
+    font-size: .85rem;
+    line-height: 1.5;
+    color: #505963;
+  }
+</style>
+<script>
+  (() => {
+    const root = document.getElementById("gate-travel-chart");
+    const data = JSON.parse(document.getElementById("gate-travel-data").textContent);
+    const ns = "http://www.w3.org/2000/svg";
+    const minutesOfDay = clock => {
+      const [h,m,s] = clock.split(":").map(Number);
+      return h*60+m+s/60;
+    };
+    const shortClock = minutes => `${Math.floor(minutes/60)}:${String(minutes%60).padStart(2,"0")}`;
+    const fullClock = seconds => {
+      const minute = Math.floor(seconds/60);
+      return `${shortClock(minute)}:${String(seconds%60).padStart(2,"0")}`;
+    };
+    function node(name, attributes, label) {
+      const element = document.createElementNS(ns, name);
+      for (const [key,value] of Object.entries(attributes)) element.setAttribute(key,value);
+      if (label !== undefined) element.textContent = label;
+      return element;
+    }
+    function curve(points, start = "M") {
+      let shape = `${start}${points[0][0]},${points[0][1]}`;
+      for (let i=1; i<points.length; i++) {
+        const [leftX,leftY] = points[i-1], [rightX,rightY] = points[i];
+        const distance = (rightX-leftX)/3;
+        shape += ` C${leftX+distance},${leftY} ${rightX-distance},${rightY} ${rightX},${rightY}`;
+      }
+      return shape;
+    }
+    function draw(svg) {
+      const width = svg.clientWidth;
+      const height = svg.clientHeight;
+      if (!width || !height) return;
+      const {rows, bins: halfHours} = data[svg.dataset.direction] || {rows: [], bins: []};
+      const step = data.step;
+      const left = 54, right = width-21, top = 13, bottom = height-47;
+      const x = minutes => left+(minutes-900)*(right-left)/240;
+      const durations = [...(data.WB?.rows || []), ...(data.EB?.rows || [])].flatMap(r => [r[4]/60, r[5]/60]);
+      const low = Math.floor(Math.min(6, ...durations)/2)*2;
+      const high = Math.ceil(Math.max(16, ...durations)/2)*2;
+      const y = minutes => bottom-(minutes-low)*(bottom-top)/(high-low);
+      const elements = [];
+      for (let tick=low; tick<=high; tick+=2) {
+        elements.push(node("line",{x1:left,x2:right,y1:y(tick),y2:y(tick),class:"gate-grid"}));
+        elements.push(node("text",{x:left-8,y:y(tick)+4,"text-anchor":"end",class:"gate-axis text-small"},tick));
+      }
+      const ticks = width < 510 ? [900,960,1020,1080,1140] : [900,930,960,990,1020,1050,1080,1110,1140];
+      for (const tick of ticks) {
+        elements.push(node("line",{x1:x(tick),x2:x(tick),y1:top,y2:bottom,class:"gate-grid"}));
+        elements.push(node("text",{x:x(tick),y:bottom+17,"text-anchor":"middle",class:"gate-axis text-small"},shortClock(tick)));
+      }
+      const runs = [];
+      for (const bin of halfHours) {
+        const last = runs.at(-1);
+        if (last && bin.start === last.at(-1).start+step) last.push(bin);
+        else runs.push([bin]);
+      }
+      for (const run of runs) {
+        const first = run[0], last = run.at(-1);
+        const positions = field => [
+          [x(first.start),y(first[field])],
+          ...run.map(bin => [x(bin.start+step/2),y(bin[field])]),
+          [x(last.start+step),y(last[field])]
+        ];
+        const band = curve(positions("p90")) + curve(positions("p10").reverse()," L") + " Z";
+        elements.push(node("path",{d:band,class:"gate-band"}));
+        elements.push(node("path",{d:"M" + positions("scheduled").join(" L"),class:"gate-scheduled",fill:"none"}));
+        elements.push(node("path",{d:curve(positions("median")),class:"gate-median",fill:"none"}));
+      }
+      for (const bin of halfHours) {
+        const label=`${shortClock(bin.start)}–${shortClock(bin.start+step)} PT · ${bin.n} trips · Observed P10 ${bin.p10.toFixed(2)}, median ${bin.median.toFixed(2)}, P90 ${bin.p90.toFixed(2)} min · Scheduled median ${bin.scheduled.toFixed(2)} min`;
+        elements.push(node("rect",{x:x(bin.start),y:top,width:x(bin.start+step)-x(bin.start),height:bottom-top,fill:"transparent","data-tooltip":label}));
+      }
+      for (const [day,trip,bus,clock,actual,scheduled,scheduledStart] of rows) {
+        const label=`${day} · Trip ${trip}, bus ${bus} · First gate at ${clock} PT (scheduled ${fullClock(scheduledStart)}) · Observed ${(actual/60).toFixed(2)} min · Scheduled ${(scheduled/60).toFixed(2)} min`;
+        elements.push(node("circle",{cx:x(minutesOfDay(clock)),cy:y(actual/60),r:4,class:"gate-dot","data-tooltip":label,"aria-label":label}));
+      }
+      elements.push(node("text",{x:(left+right)/2,y:height-8,"text-anchor":"middle",class:"gate-axis text-small"},svg.dataset.direction === "WB" ? "Departure from E 17th St" : "Departure from Forbes Ave"));
+      const center=(top+bottom)/2;
+      elements.push(node("text",{x:14,y:center,transform:`rotate(-90 14 ${center})`,"text-anchor":"middle",class:"gate-axis text-small"},"Travel time (min)"));
+      svg.replaceChildren(...elements);
+      for (const item of svg.querySelectorAll("[data-tooltip]")) {
+        item.append(node("title", {}, item.dataset.tooltip));
+      }
+      svg.setAttribute("aria-description",`${rows.length} observed trips. Straight segments connect scheduled bin medians. The observed median is smoothed. The shaded band connects the observed tenth and ninetieth percentiles.`);
+    }
+    const observer = new ResizeObserver(entries => entries.forEach(entry => draw(entry.target)));
+    for (const svg of root.querySelectorAll("svg[data-direction]")) {
+      observer.observe(svg);
+      draw(svg);
+    }
+  })();
+</script>

@@ -1,6 +1,13 @@
 .git/
 .github/
 figures/
+data/
+analysis.ipynb
+download.py
+plotting.py
+templates/
+.ipynb_checkpoints/
+.env.example
 AGENTS.md
 .gitattributes
 .gitignore

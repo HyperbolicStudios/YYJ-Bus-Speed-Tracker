@@ -1,4 +1,26 @@
-# Vancouver vehicle position collector
+# Vancouver bus performance
+
+## Route 240 analysis
+
+[Open the executed notebook](analysis.ipynb) · [Schedule adherence](figures/schedule_adherence.png) · [Delay accumulation](figures/delay_accumulation.png) · [Travel times](figures/travel_times.png)
+
+The sample includes 16,121 vehicle records and the matching trips from TransLink schedule `26SEP_20261204`. Browse the CSVs by Vancouver service date. Vehicle timestamps use UTC.
+
+[December 5, 2026](data/positions_2026-12-05.csv) · [December 6, 2026](data/positions_2026-12-06.csv) · [December 7, 2026](data/positions_2026-12-07.csv)
+
+The sample runs without credentials. From the repository root, use Python 3.12 and run
+
+```sh
+python -m pip install -r requirements.txt
+python -m playwright install chromium
+python -m jupyterlab
+```
+
+Open `analysis.ipynb` and select **Run All**. Select a dot on the delay map to trace its trip. Expand **Interactive view** below the travel-time chart for tooltips. The maps need internet access for Leaflet and Mapbox.
+
+For a fresh query, copy `.env.example` to `.env` and set `MONGO_URL`. In the first code cell, set `USE_SAMPLE_DATA = False` and choose the dates. For dates outside the current feed, set `GTFS_ARCHIVE` to a matching schedule ZIP. The gates and map view are specific to Route 240.
+
+## Vehicle position collector
 
 This Python Azure Function fetches the [TransLink GTFS Realtime vehicle position feed](https://www.translink.ca/about-us/doing-business-with-translink/app-developer-resources/gtfs/gtfs-realtime). It writes one compact MongoDB document for each vehicle-position entity.
 
@@ -8,8 +30,6 @@ The companion collection, `vehicle_positions_snapshots` by default, stores the f
 
 ## Run locally
 
-The [Route 240 figure index](figures/route-240/index.html) opens standalone charts and maps from the checkout. Interactive maps use online Leaflet and Mapbox resources.
-
 For a practice run against BC Transit, run `python scraper.py --bct` after installing the dependencies. This uses the BC Transit operator 48 feed without an API key and prints the rows without writing to MongoDB.
 
 Use Python 3.12 and install the dependencies with `python -m pip install -r requirements.txt`. Set `TRANSLINK_API_KEY` in your shell and run `python scraper.py`. This fetches once at any time and prints the per-vehicle documents as JSON. You can also import `scrape_vehicle_positions(api_key)` from `scraper.py` to get the documents as Python dictionaries. The standalone scraper requires only the TransLink key.
@@ -18,13 +38,11 @@ To test the timer and MongoDB writes locally, use Azure Functions Core Tools v4 
 
 ## Deploy
 
-The GitHub Actions workflow deploys pushes to `codex/vancouverr` to the Linux Flex Consumption app `van-bsr-x`. It stages the two Python files, `host.json`, and `requirements.txt`, then uses Azure remote build to install Python dependencies. It reuses the GitHub OIDC secrets created by Azure Deployment Center.
+The GitHub Actions workflow deploys pushes to `codex/vancouverr` to the Linux Flex Consumption app `van-bsr-x`. It stages the collector, `host.json`, and the dependencies above the `# Notebook` line in `requirements.txt`. Azure remote build installs those dependencies using the existing deployment workflow.
 
 Set the runtime values below in the Azure Function App settings. The timer uses the app's configured host storage connection. After deployment, check for `collect_vehicle_positions` under **Functions** in the Azure portal.
 
 [Microsoft's GitHub Actions setup guide](https://learn.microsoft.com/azure/azure-functions/functions-how-to-github-actions?pivots=method-manual&tabs=linux%2Cpython)
-
-The local `.env` only lists the two required application settings for reference. For local runs, set them in your shell or in `local.settings.json` when using the Functions host.
 
 | Setting | Value |
 | --- | --- |

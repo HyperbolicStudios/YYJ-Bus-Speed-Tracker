@@ -3,3 +3,7 @@ local.settings.json
 .venv/
 .python_packages/
 __pycache__/
+.ipynb_checkpoints/
+data/*.parquet
+data/*.zip
+!data/sample_gtfs.zip

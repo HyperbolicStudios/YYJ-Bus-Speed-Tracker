@@ -19,7 +19,8 @@ jobs:
       - name: Stage function package
         run: |
           mkdir -p "$RUNNER_TEMP/function-package"
-          cp host.json function_app.py scraper.py requirements.txt "$RUNNER_TEMP/function-package/"
+          cp host.json function_app.py scraper.py "$RUNNER_TEMP/function-package/"
+          sed '/^# Notebook$/,$d' requirements.txt > "$RUNNER_TEMP/function-package/requirements.txt"
 
       - name: Login to Azure
         uses: azure/login@v2
