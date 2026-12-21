@@ -39,14 +39,6 @@ The public Route 240, Lynn Valley / Downtown, maps to GTFS `route_id = "6682"` i
 
 ## Gate-to-Gate Study
 
-For a standalone chart from NDJSON, use [gate_to_gate.py](gate_to_gate.py) and its [template](templates/gate_to_gate.tmpl). From the repository root, run
-
-```powershell
-python gate_to_gate.py path/to/route-240.ndjson path/to/translink-static-analysis.zip --output travel-times.html
-```
-
-Use a MongoDB NDJSON export with vehicle timestamps and the static GTFS ZIP covering its service dates. The script accepts both the original nested and compact row schemas, reads only the provided files, and prints gate-crossing coverage by direction. It needs Python 3.10+ and the `America/Vancouver` time zone database (`tzdata` on Windows if needed). The two input files are listed in **Local Analysis Files** below.
-
 - West gate: **W Keith Road and Forbes Avenue**, longitude `-123.08486540`, latitude `49.32002256`.
 - East gate: **East Grand Boulevard and E 17th Street**, longitude `-123.05632328`, latitude `49.32397985`. Use the intersection on East Grand Boulevard where the bus runs. There is a separate intersection at West Grand Boulevard.
 - Use eastbound **Forbes to East Grand** and westbound **East Grand to Forbes**. First-gate departure in the chart means estimated passage through the entry intersection.

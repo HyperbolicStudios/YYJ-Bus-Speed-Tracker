@@ -30,8 +30,6 @@ The companion collection, `vehicle_positions_snapshots` by default, stores the f
 
 ## Run locally
 
-To build a standalone chart from a MongoDB NDJSON export and matching schedule, run `python gate_to_gate.py observations.ndjson static-gtfs.zip --output travel-times.html`. See the [gate crossing rules](AGENTS.md#gate-to-gate-study).
-
 For a practice run against BC Transit, run `python scraper.py --bct` after installing the dependencies. This uses the BC Transit operator 48 feed without an API key and prints the rows without writing to MongoDB.
 
 Use Python 3.12 and install the dependencies with `python -m pip install -r requirements.txt`. Set `TRANSLINK_API_KEY` in your shell and run `python scraper.py`. This fetches once at any time and prints the per-vehicle documents as JSON. You can also import `scrape_vehicle_positions(api_key)` from `scraper.py` to get the documents as Python dictionaries. The standalone scraper requires only the TransLink key.
