@@ -39,6 +39,14 @@ The public Route 240, Lynn Valley / Downtown, maps to GTFS `route_id = "6682"` i
 
 ## Gate-to-Gate Study
 
+For a standalone chart from NDJSON, use [gate_to_gate.py](gate_to_gate.py) and its [template](templates/gate_to_gate.tmpl). From the repository root, run
+
+```powershell
+python gate_to_gate.py path/to/route-240.ndjson path/to/translink-static-analysis.zip --output travel-times.html
+```
+
+Use a MongoDB NDJSON export with vehicle timestamps and the static GTFS ZIP covering its service dates. The script accepts both the original nested and compact row schemas, reads only the provided files, and prints gate-crossing coverage by direction. It needs Python 3.10+ and the `America/Vancouver` time zone database (`tzdata` on Windows if needed). The two input files are listed in **Local Analysis Files** below.
+
 - West gate: **W Keith Road and Forbes Avenue**, longitude `-123.08486540`, latitude `49.32002256`.
 - East gate: **East Grand Boulevard and E 17th Street**, longitude `-123.05632328`, latitude `49.32397985`. Use the intersection on East Grand Boulevard where the bus runs. There is a separate intersection at West Grand Boulevard.
 - Use eastbound **Forbes to East Grand** and westbound **East Grand to Forbes**. First-gate departure in the chart means estimated passage through the entry intersection.
@@ -48,7 +56,7 @@ The public Route 240, Lynn Valley / Downtown, maps to GTFS `route_id = "6682"` i
 
 ## Figures in Git
 
-Open [figures/route-240/index.html](figures/route-240/index.html) from the checkout. The folder contains ten standalone chart and map pages. The interactive maps use the public Mapbox token for the custom Dark 2D basemap and need internet access for Leaflet and tiles. Add this folder to the commit so the other device gets it on pull.
+Open [analysis.ipynb](analysis.ipynb) for the interactive maps and travel-time chart. The maps need internet access for Leaflet and Mapbox tiles. Keep [figures](figures/) for the three PNG exports.
 
 ## Local Analysis Files
 
@@ -66,7 +74,7 @@ The analysis inputs and editable originals below are on the original Windows dev
 | `route-240-leaflet.html`, `route-240-timing-points.html` | Raw route positions and exact scheduled timepoints |
 | `vehicle-positions-before-compaction.bson.gz` | Verified pre-migration backup of the whole vehicle collection, including retired fields. Uncompressed BSON SHA-256: `32ebd7ec6b0463bc7fc49f090b0f8837cbb10c55a75060e76e7e05a070fdc095`. |
 
-The analysis was run with one-off Python commands. Use the saved extracts, methodology above, and embedded chart data to reproduce the work. The collector repo contains no analysis pipeline or map build.
+The notebook reproduces all three figures using the bundled December 5–7 sample in [data](data/). The original extracts above are historical references.
 
 ## Presentation Preferences
 
