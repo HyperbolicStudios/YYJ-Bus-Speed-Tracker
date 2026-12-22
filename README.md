@@ -16,7 +16,7 @@ python -m playwright install chromium
 python -m jupyterlab
 ```
 
-Open `analysis.ipynb` and select **Run All**. Select a dot on the delay map to trace its trip. Expand **Interactive view** below the travel-time chart for tooltips. The maps need internet access for Leaflet and Mapbox.
+Open `analysis.ipynb` and select **Run All** to regenerate the PNGs in `figures/` and interactive pages in `docs/`. Each notebook figure links to its published version. The maps need internet access for Leaflet and Mapbox.
 
 For a fresh query, copy `.env.example` to `.env` and set `MONGO_URL`. In the first code cell, set `USE_SAMPLE_DATA = False` and choose the dates. For dates outside the current feed, set `GTFS_ARCHIVE` to a matching schedule ZIP. The gates and map view are specific to Route 240.
 

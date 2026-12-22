@@ -7,11 +7,13 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pandas as pd
-from IPython.display import HTML, Image, display
+from IPython.display import Image, Markdown, display
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).parent
 FIGURES = ROOT / "figures"
+DOCS = ROOT / "docs"
+PAGES_URL = "https://markedwardson.com/YYJ-Bus-Speed-Tracker"
 
 
 def template(name):
@@ -60,16 +62,11 @@ def figure(name, page, payload, caption, height):
         png = worker.submit(render_png, document, height, name != "travel_times").result()
     FIGURES.mkdir(exist_ok=True)
     (FIGURES / f"{name}.png").write_bytes(png)
-    frame = (f'<iframe title="{name.replace("_", " ").title()}" sandbox="allow-scripts" '
-             f'style="display:block;border:0;width:100%;height:{height}px" '
-             f'srcdoc="{html.escape(document, quote=True)}"></iframe>')
-    if name == "travel_times":
-        display(Image(data=png, width=1000))
-        display(HTML(f"<details><summary>Interactive view</summary>{frame}</details>"))
-    else:
-        # Jupyter renders the map. Static viewers can select the PNG from the same output.
-        display({"text/html": frame, "image/png": base64.b64encode(png).decode()},
-                raw=True, metadata={"image/png": {"width": 1000}})
+    DOCS.mkdir(exist_ok=True)
+    (DOCS / f"{name}.html").write_text(document, encoding="utf-8")
+    kind = "chart" if name == "travel_times" else "map"
+    display(Image(data=png, width=1000))
+    display(Markdown(f"[Open interactive {kind} ↗]({PAGES_URL}/{name}.html)"))
 
 
 def map_data(frame, schedules, shapes, single, threshold, gap_limit):
