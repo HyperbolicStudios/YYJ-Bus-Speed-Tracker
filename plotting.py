@@ -39,7 +39,7 @@ def date_label(start, end):
     return period
 
 
-def render_png(document, height, is_map):
+def render_images(document, height, is_map):
     with sync_playwright() as engine:
         with engine.chromium.launch() as browser:
             page = browser.new_page(viewport={"width": 1240, "height": height}, device_scale_factor=2)
@@ -50,7 +50,8 @@ def render_png(document, height, is_map):
                 page.wait_for_function("document.body.dataset.ready === 'yes'", timeout=60000)
             else:
                 page.wait_for_selector("svg .gate-dot")
-            return page.screenshot(full_page=True)
+            return (page.screenshot(full_page=True),
+                    page.screenshot(full_page=True, scale="css", type="jpeg", quality=90))
 
 
 def figure(name, page, payload, caption, height):
@@ -59,13 +60,13 @@ def figure(name, page, payload, caption, height):
                 .replace("PAYLOAD", json.dumps(payload, allow_nan=False).replace("</", "<\\/")))
     # Run Playwright outside Jupyter's event loop.
     with ThreadPoolExecutor(max_workers=1) as worker:
-        png = worker.submit(render_png, document, height, name != "travel_times").result()
+        png, preview = worker.submit(render_images, document, height, name != "travel_times").result()
     FIGURES.mkdir(exist_ok=True)
     (FIGURES / f"{name}.png").write_bytes(png)
     DOCS.mkdir(exist_ok=True)
     (DOCS / f"{name}.html").write_text(document, encoding="utf-8")
     kind = "chart" if name == "travel_times" else "map"
-    display(Image(data=png, width=1000))
+    display(Image(data=preview, width=1000))
     display(Markdown(f"[Open interactive {kind} ↗]({PAGES_URL}/{name}.html)"))
 
 
