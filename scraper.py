@@ -70,7 +70,7 @@ def vehicle_documents(feed, feed_id, fetched_at):
         }
 
 
-def scrape_vehicle_positions(api_key: str | None = None, *, bct: bool = False) -> list[dict]:
+def fetch_snapshot(api_key: str | None = None, *, bct: bool = False):
     if bct:
         url = BCT_FEED_URL
     else:
@@ -78,7 +78,12 @@ def scrape_vehicle_positions(api_key: str | None = None, *, bct: bool = False) -
             raise ValueError("Set TRANSLINK_API_KEY to fetch the TransLink feed.")
         url = f"{TRANSLINK_FEED_URL}?{urlencode({'apikey': api_key})}"
     feed, feed_id = download_feed(url)
-    return list(vehicle_documents(feed, feed_id, datetime.now(timezone.utc)))
+    return feed, feed_id, datetime.now(timezone.utc)
+
+
+def scrape_vehicle_positions(api_key: str | None = None, *, bct: bool = False) -> list[dict]:
+    feed, feed_id, fetched_at = fetch_snapshot(api_key, bct=bct)
+    return list(vehicle_documents(feed, feed_id, fetched_at))
 
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 azure-functions>=1.21,<2
 gtfs-realtime-bindings>=3.0,<4
-pymongo>=4.20.2,<5
+azure-storage-blob>=12.20,<13
+pyarrow>=22,<25
 tzdata
 
 # Notebook

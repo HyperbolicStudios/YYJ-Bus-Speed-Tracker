@@ -18,37 +18,34 @@ python -m jupyterlab
 
 Open `analysis.ipynb` and select **Run All** to regenerate the PNGs in `figures/` and interactive pages in `docs/`. Each notebook figure links to its published version. The maps need internet access for Leaflet and Mapbox.
 
-For a fresh query, copy `.env.example` to `.env` and set `MONGO_URL`. In the first code cell, set `USE_SAMPLE_DATA = False` and choose the dates. For dates outside the current feed, set `GTFS_ARCHIVE` to a matching schedule ZIP. The gates and map view are specific to Route 240.
+For a fresh query, copy `.env.example` to `.env` and set `POSITIONS_CONTAINER_URL` to the private container URL including a read/list SAS. Keep this URL in the ignored `.env` file. In the first code cell, set `USE_SAMPLE_DATA = False` and choose the dates. For dates outside the current feed, set `GTFS_ARCHIVE` to a matching schedule ZIP. The gates and map view are specific to Route 240.
 
 ## Vehicle position collector
 
-This Python Azure Function fetches the [TransLink GTFS Realtime vehicle position feed](https://www.translink.ca/about-us/doing-business-with-translink/app-developer-resources/gtfs/gtfs-realtime). It writes one compact MongoDB document for each vehicle-position entity.
+The collector reads only the live TransLink GTFS Realtime vehicle positions feed. It collects all routes every 15 seconds from 15:00 inclusive to 19:00 exclusive Vancouver time (UTC−07:00). That schedules 960 requests per day. Static schedules belong to the analysis notebook.
 
-Vehicle documents store `vehicle_id`, `trip_id`, `route_id`, `service_date`, `trip_start_time`, `vehicle_timestamp`, `latitude`, and `longitude` when supplied. Use the raw trip ID and service date for the static GTFS join. Use the vehicle timestamp for movement and schedule comparisons.
+The private Azure Blob container `vehicle-positions-van` uses the Vancouver **fetch date** for each partition. For example, a poll at 18:00 on December 8 is already December 9 UTC.
 
-The companion collection, `vehicle_positions_snapshots` by default, stores the full feed hash, feed timestamp, fetch time, and vehicle count once per snapshot. A new vehicle document's binary `_id` begins with the 16-byte snapshot ID and ends with the 4-byte entity index. Retrying an identical feed reuses the same IDs. The collector marks the snapshot `complete` after MongoDB confirms the vehicle writes. Compacted historical vehicle rows keep their original string IDs, whose prefix is the full feed hash. Their snapshot counts reflect the rows present at migration. The standalone scraper still returns the decoded feed for local inspection.
-
-## Run locally
-
-For a practice run against BC Transit, run `python scraper.py --bct` after installing the dependencies. This uses the BC Transit operator 48 feed without an API key and prints the rows without writing to MongoDB.
-
-Use Python 3.12 and install the dependencies with `python -m pip install -r requirements.txt`. Set `TRANSLINK_API_KEY` in your shell and run `python scraper.py`. This fetches once at any time and prints the per-vehicle documents as JSON. You can also import `scrape_vehicle_positions(api_key)` from `scraper.py` to get the documents as Python dictionaries. The standalone scraper requires only the TransLink key.
-
-To test the timer and MongoDB writes locally, use Azure Functions Core Tools v4 and Azurite. Copy `local.settings.example.json` to `local.settings.json`, fill in `TRANSLINK_API_KEY` and `MONGO_URL`, start Azurite, and run `func start`. The timer in `function_app.py` calls the same scraper during the configured peak windows.
-
-## Deploy
-
-The GitHub Actions workflow deploys pushes to `codex/vancouverr` to the Linux Flex Consumption app `van-bsr-x`. It stages the collector, `host.json`, and the dependencies above the `# Notebook` line in `requirements.txt`. Azure remote build installs those dependencies using the existing deployment workflow.
-
-Set the runtime values below in the Azure Function App settings. The timer uses the app's configured host storage connection. After deployment, check for `collect_vehicle_positions` under **Functions** in the Azure portal.
-
-[Microsoft's GitHub Actions setup guide](https://learn.microsoft.com/azure/azure-functions/functions-how-to-github-actions?pivots=method-manual&tabs=linux%2Cpython)
-
-| Setting | Value |
+| Path | Contents |
 | --- | --- |
-| `TRANSLINK_API_KEY` | TransLink developer API key |
-| `MONGO_URL` | MongoDB connection string with acknowledged writes |
-| `MONGO_DATABASE` | Optional, defaults to `vancouver_transit` |
-| `MONGO_COLLECTION` | Optional, defaults to `vehicle_positions` |
+| `polls/date=2026-12-08/010000000000Z_<hash>.parquet` | One complete decoded poll. The filename uses UTC time including microseconds and the SHA-256 feed hash. |
+| `daily/date=2026-12-08/positions.parquet` | One row per distinct observation across that Vancouver day. |
+| `snapshots/date=2026-12-08/polls.parquet` | One row per poll with source filename, ETag, feed hash, feed timestamp, fetch time and original vehicle count, including empty feeds. |
 
-The timer fires every 15 seconds. During the study window, it polls from 3:00 p.m. inclusive to 7:00 p.m. exclusive daily in Vancouver local time. Outside that window the invocation returns before contacting TransLink or MongoDB. The window accounts for 960 scheduled requests per day, within the [published limit of 1,000 requests per key per day](https://www.translink.ca/about-us/doing-business-with-translink/app-developer-resources/terms-of-use). Azure still counts timer invocations outside the window.
+Each position contains vehicle, route and trip IDs as strings, service date, trip start time, vehicle timestamp, latitude, longitude, feed hash, feed timestamp and fetch time. Missing values are null. All timestamps are UTC. Use vehicle time for movement. Poll files preserve repeated observations. The archive keeps the earliest copy of identical vehicle, trip, route, service date, trip start time, GPS timestamp and coordinate values. Changes of timestamp or coordinates survive, as do all rows missing GPS time. After cleanup, the poll log describes coverage. It cannot reproduce every original snapshot.
+
+At 00:15 Vancouver time (07:15 UTC), `merge_vehicle_positions` processes all unfinished prior dates. It verifies the poll counts, writes and reads back the poll log and daily Parquet, then deletes only the matching source versions. Failed runs retry three times at ten-minute intervals. The next night also picks up unfinished dates. Check Application Insights for errors if poll files remain. An unexpected replacement or a late poll after publication stops cleanup for that day.
+
+For immediate analysis, `download.download_positions(route_id, start, end)` takes a GTFS route ID and inclusive YYYYMMDD dates. It prefers daily files and otherwise reads individual polls, applying the same deduplication. Dates are collection days and the query filters matching service dates for the afternoon study. Historical MongoDB data remains separate.
+
+## Azure setup
+
+Use the existing Linux Flex Consumption app and its private host storage account. Create a private container called `vehicle-positions-van`. The collector defaults to `vehicle-positions-van`. Set `POSITIONS_CONTAINER` per Function App to override the destination for a separate city deployment. Use a separate container URL for each notebook. The app reads the existing `AzureWebJobsStorage` connection string and `TRANSLINK_API_KEY`. The connection must allow listing, reading, creating and deleting blobs. Keep the connection string in Azure. A notebook only needs a container SAS with read and list permissions.
+
+The GitHub workflow stages `host.json`, `function_app.py`, `scraper.py`, `positions.py` and the requirements above the notebook marker. Pushing to `codex/vancouverr` deploys via remote build. Verify both timers under **Functions**, check the first poll log and open a poll Parquet. After the first merge, check the daily positions and snapshot log for the same date. Retire the MongoDB settings once the new deployment is verified.
+
+## Local checks
+
+Install `python -m pip install -r requirements.txt` with Python 3.12. Run `python scraper.py` with the API key in your environment for a single read-only poll. Use the BC Transit switch shown by `python scraper.py --help` for a keyless test.
+
+Start Azurite Blob on its default loopback port and run `python -m unittest test_positions`. The tests use unique disposable emulator containers and synthetic observations. To run the timers with Azure Functions Core Tools, start all Azurite services, create the private `vehicle-positions-van` container in Azurite, copy `local.settings.example.json` to `local.settings.json`, supply the API key and run `func start`. The peak-window gate applies locally too.

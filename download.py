@@ -1,6 +1,7 @@
 """Read Route 240 sample files or fetch positions and the matching GTFS tables."""
 
 import os
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from io import BytesIO
 from pathlib import Path
@@ -9,47 +10,49 @@ from zipfile import ZipFile
 
 import pandas as pd
 from dotenv import load_dotenv
-from pymongo import MongoClient
+import pyarrow as pa
+import pyarrow.compute as pc
+from azure.core.exceptions import ResourceNotFoundError
+from azure.storage.blob import ContainerClient
+
+from positions import POLL, decode, distinct_positions
 
 DATA = Path(__file__).parent / "data"
 GTFS_URL = "https://gtfs-static.translink.ca/gtfs/google_transit.zip"
 
 
-def normalize_positions(records):
-    """Keep repeated snapshots so the notebook can show the deduplication step."""
-    rows = []
-    for record in records:
-        trip = record.get("trip", record)
-        vehicle = record.get("vehicle", {})
-        position = record.get("position", record)
-        rows.append({
-            "service_date": trip.get("start_date") or record.get("service_date"),
-            "trip_id": trip.get("trip_id"),
-            "vehicle_id": vehicle.get("id") or record.get("vehicle_id"),
-            "vehicle_timestamp": record.get("vehicle_timestamp"),
-            "latitude": position.get("latitude"),
-            "longitude": position.get("longitude"),
-        })
-    if not rows:
-        raise ValueError("No positions found for the selected route and dates.")
-    frame = pd.DataFrame(rows)
-    frame["vehicle_timestamp"] = pd.to_datetime(frame.vehicle_timestamp, utc=True)
-    return frame
-
-
 def download_positions(route_id, start, end):
+    """Read verified days or the individual polls still available before the merge."""
     load_dotenv(DATA.parent / ".env")
-    dates = {"$gte": start, "$lte": end}
-    query = {"$or": [
-        {"route_id": route_id, "service_date": dates},
-        {"trip.route_id": route_id, "trip.start_date": dates},
-    ]}
-    fields = ["trip_id", "vehicle_id", "service_date", "vehicle_timestamp",
-              "latitude", "longitude", "trip", "vehicle", "position"]
-    with MongoClient(os.environ["MONGO_URL"], serverSelectionTimeoutMS=15000) as client:
-        database = client[os.getenv("MONGO_DATABASE", "vancouver_transit")]
-        collection = database[os.getenv("MONGO_COLLECTION", "vehicle_positions")]
-        return normalize_positions(collection.find(query, fields))
+    container = ContainerClient.from_container_url(os.environ["POSITIONS_CONTAINER_URL"])
+    fields = ["trip_id", "vehicle_id", "service_date", "vehicle_timestamp", "latitude", "longitude"]
+
+    def read_route(name):
+        table = decode(container.download_blob(name).readall(), POLL)
+        matching = pc.and_(pc.equal(table["route_id"], str(route_id)),
+                           pc.and_(pc.greater_equal(table["service_date"], start),
+                                   pc.less_equal(table["service_date"], end)))
+        return table.filter(matching)
+
+    tables = []
+    with container, ThreadPoolExecutor(max_workers=8) as pool:
+        for day in pd.date_range(start, end):
+            daily = f"daily/date={day:%Y-%m-%d}/positions.parquet"
+            if container.get_blob_client(daily).exists():
+                tables.append(read_route(daily))
+                continue
+            prefix = f"polls/date={day:%Y-%m-%d}/"
+            names = sorted(container.list_blob_names(name_starts_with=prefix))
+            try:
+                polls = list(pool.map(read_route, names))
+            except ResourceNotFoundError:
+                # Cleanup may have started between listing and downloading.
+                polls = [read_route(daily)]
+            if polls:
+                tables.append(distinct_positions(pa.concat_tables(polls)))
+    if not tables or not any(len(table) for table in tables):
+        raise ValueError("No positions found for the selected route and dates.")
+    return pa.concat_tables(tables).select(fields).to_pandas()
 
 
 def read_schedule(source, route, start, end):
