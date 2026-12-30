@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#15191d">
+  <title>Victoria Bus Tracker · Live Map</title>
+  <meta name="description" content="Live bus locations and reported speeds across Greater Victoria, British Columbia. Search by route, destination or vehicle number.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;450;500;550;600;650;700;750;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin>
+  <link rel="stylesheet" href="./tracker.css">
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin></script>
+  <script defer src="./tracker.js"></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="bus" viewBox="0 0 24 24">
+      <rect x="4.5" y="3" width="15" height="17" rx="4"/>
+      <path d="M5 7h14M5 14h14M7.5 20v2m9-2v2M2 9v3m20-3v3M8 17h1m6 0h1"/>
+    </symbol>
+    <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.2 6.6M20 4.5V11h-6.5"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="clear" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="fit" viewBox="0 0 24 24"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="back" viewBox="0 0 24 24"><path d="m10 5-7 7 7 7M3 12h18"/></symbol>
+    <symbol id="layers" viewBox="0 0 24 24"><path d="M2 7 12 2l10 5-10 5L2 7Zm0 5 10 5 10-5M2 17l10 5 10-5"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="up" viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></symbol>
+  </svg>
+  <header>
+    <span class="logo"><svg><use href="#bus"/></svg></span>
+    <h1>Victoria Bus Tracker</h1>
+    <div class="updates">
+      <span id="status" role="status">Connecting</span>
+      <span id="updated"></span>
+      <button id="refreshButton" title="Refresh positions" aria-label="Refresh positions"><svg><use href="#refresh"/></svg></button>
+    </div>
+  </header>
+  <main>
+    <section id="mapArea" aria-label="Greater Victoria bus map">
+      <div id="map"></div>
+      <div id="notice" role="status" hidden></div>
+      <div class="controls">
+        <button id="fitButton" aria-label="Fit all visible buses" title="Fit all visible buses"><svg><use href="#fit"/></svg></button>
+        <div class="zoom">
+          <button id="zoomIn" aria-label="Zoom in" title="Zoom in"><svg><use href="#plus"/></svg></button>
+          <button id="zoomOut" aria-label="Zoom out" title="Zoom out"><svg><use href="#minus"/></svg></button>
+        </div>
+      </div>
+      <div class="key" aria-label="Reported speed in kilometres per hour">
+        <b>Speed <span>km/h</span></b>
+        <span><i class="stopped"></i>Stopped</span>
+        <span><i class="slow"></i>1–29</span>
+        <span><i class="city"></i>30–49</span>
+        <span><i class="fast"></i>50+</span>
+        <span id="unreported" hidden><i class="unknown"></i>N/A</span>
+      </div>
+    </section>
+    <aside aria-label="Bus and route browser">
+      <button id="expand" aria-controls="panel" aria-expanded="false"><span id="summary">Browse routes</span><svg><use href="#up"/></svg></button>
+      <div id="panel">
+        <div class="browse">
+          <div class="heading">
+            <button id="backButton" aria-label="Show all routes" hidden><svg><use href="#back"/></svg></button>
+            <h2>Routes</h2><span id="routeCount"></span>
+          </div>
+          <label class="search">
+            <svg><use href="#search"/></svg>
+            <input type="search" id="query" placeholder="Search routes or buses" aria-label="Search routes or buses" autocomplete="off">
+            <button id="clearButton" aria-label="Clear search" hidden><svg><use href="#clear"/></svg></button>
+          </label>
+        </div>
+        <div id="rows"></div>
+        <footer>Data by <a href="https://www.bctransit.com/open-data/" target="_blank" rel="noopener">BC Transit</a> · Updates every 15s</footer>
+      </div>
+    </aside>
+  </main>
+</body>
+</html>

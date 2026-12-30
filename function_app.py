@@ -1,3 +1,4 @@
+import json
 import logging
 import os
 from datetime import datetime, time, timezone
@@ -6,7 +7,7 @@ from functools import lru_cache, partial
 import azure.functions as func
 from azure.storage.blob import ContainerClient
 
-from positions import POLL, VANCOUVER, VICTORIA_POLL, merge_day, pending_days, write_poll
+from positions import POLL, VANCOUVER, VICTORIA_POLL, latest_victoria, merge_day, pending_days, write_poll
 from scraper import fetch_snapshot
 
 app = func.FunctionApp()
@@ -98,3 +99,21 @@ def merge_completed_days(container_name, schema):
             failures.append(day.isoformat())
     if failures:
         raise RuntimeError(f"Check merge logs for these dates in {container_name}: {', '.join(failures)}")
+
+@app.route(route="victoria/positions", methods=["GET"], auth_level=func.AuthLevel.ANONYMOUS)
+def victoria_map(req: func.HttpRequest) -> func.HttpResponse:
+    """The public map can only read the latest BC Transit snapshot."""
+    try:
+        snapshot = latest_victoria(storage(VICTORIA_CONTAINER), datetime.now(timezone.utc))
+    except Exception:
+        logging.exception("Unable to load the latest Victoria poll for the public map.")
+        snapshot = None
+    return func.HttpResponse(
+        json.dumps(snapshot, separators=(",", ":"), allow_nan=False),
+        status_code=200 if snapshot else 503,
+        mimetype="application/json",
+        headers={
+            "Cache-Control": "public, max-age=5" if snapshot else "no-store",
+            "Access-Control-Allow-Origin": "https://hyperbolicstudios.github.io",
+        },
+    )

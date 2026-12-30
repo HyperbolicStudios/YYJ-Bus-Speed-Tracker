@@ -1,5 +1,9 @@
 # Vancouver bus performance
 
+[Open the Victoria Bus Tracker](https://hyperbolicstudios.github.io/YYJ-Bus-Speed-Tracker/) · Search by route, destination or bus number. Select a bus to see its reported speed in km/h and GPS time.
+
+The GitHub Pages home page (`docs/index.html`) uses Leaflet, the existing Mapbox dark style, and a read-only `GET /api/victoria/positions` on the collector app. It refreshes every 15 seconds while visible. Only recent Victoria coordinates, reported speed, GPS time, route and vehicle ID are public. The API reads the newest archived poll within five minutes and returns HTTP 503 when unavailable. The map flags delays after one minute and clears stale positions after five. No TransLink key, SAS or archive access is required to view the map. Route names in `docs/routes.json` come from the [BC Transit route directory](https://www.bctransit.com/victoria/schedules-and-maps/).
+
 ## Route 240 analysis
 
 [Open the executed notebook](analysis.ipynb) · [Schedule adherence](figures/schedule_adherence.png) · [Delay accumulation](figures/delay_accumulation.png) · [Travel times](figures/travel_times.png)

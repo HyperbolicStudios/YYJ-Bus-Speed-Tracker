@@ -95,6 +95,42 @@ def write_poll(container, feed, feed_id, fetched_at, *, schema=POLL):
     return name, len(rows)
 
 
+def latest_victoria(container, now):
+    """Only expose map fields from a recent completed Victoria poll, including at midnight."""
+    for minutes_ago in range(6):
+        minute = (now - timedelta(minutes=minutes_ago)).astimezone(timezone.utc)
+        local_day = minute.astimezone(VANCOUVER).date()
+        prefix = f"polls/date={local_day}/{minute:%H%M}"
+        name = max((n for n in container.list_blob_names(name_starts_with=prefix)
+                    if n.endswith(".parquet")), default=None)
+        if not name:
+            continue
+        blob = container.download_blob(name)
+        meta = blob.properties.metadata
+        fetched = datetime.fromisoformat(meta["fetched_at"])
+        if (now - fetched).total_seconds() > 300:
+            return None
+        table = decode(blob.readall(), VICTORIA_POLL)
+        vehicles = []
+        for row in table.to_pylist():
+            lat, lon = row["latitude"], row["longitude"]
+            if lat is None or lon is None or not (48.2 <= lat <= 49 and -124.4 <= lon <= -122.9):
+                continue
+            observed = row["vehicle_timestamp"]
+            if observed and (now - observed).total_seconds() > 300:
+                continue
+            speed = row["speed_mps"]
+            vehicles.append({
+                "id": row["vehicle_id"],
+                "route": (row["route_id"] or "").removesuffix("-VIC"),
+                "lat": lat, "lon": lon,
+                "speed": round(speed * 3.6, 1) if speed is not None and 0 <= speed < float("inf") else None,
+                "time": int(observed.timestamp()) if observed else None,
+            })
+        return {"fetched": int(fetched.timestamp()), "vehicles": vehicles}
+    return None
+
+
 def distinct_positions(table):
     """Keep the earliest copy, including every observation with a missing GPS time."""
     if not len(table):

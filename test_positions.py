@@ -11,7 +11,7 @@ from azure.storage.blob import ContainerClient, generate_container_sas
 from google.transit import gtfs_realtime_pb2
 
 from function_app import in_peak_window
-from positions import LOG, POLL, VICTORIA_POLL, decode, distinct_positions, merge_day, pending_days, write_poll
+from positions import LOG, POLL, VICTORIA_POLL, decode, latest_victoria, distinct_positions, merge_day, pending_days, write_poll
 
 DAY = date(2026, 12, 8)
 START = datetime(2026, 12, 8, 22, tzinfo=timezone.utc)
@@ -89,6 +89,26 @@ class BlobTests(unittest.TestCase):
         feed.entity[0].vehicle.position.speed = 3.25
         name, _ = write_poll(self.container, feed, "a" * 64, START)
         self.assertNotIn("speed_mps", self.read(name, POLL)[0])
+
+    def test_map_uses_recent_polls_across_midnight(self):
+        now = START - timedelta(hours=15)
+        self.assertIsNone(latest_victoria(self.container, now))
+        feed = sample_feed()
+        v = feed.entity[0].vehicle
+        v.trip.route_id = "95-VIC"
+        v.timestamp = int(now.timestamp()) - 15
+        v.position.latitude = 48.43
+        v.position.speed = 10
+        write_poll(self.container, feed, "a" * 64, now - timedelta(seconds=15), schema=VICTORIA_POLL)
+        snapshot = latest_victoria(self.container, now)
+        self.assertEqual(snapshot["vehicles"][0]["route"], "95")
+        self.assertEqual(snapshot["vehicles"][0]["speed"], 36)
+        self.assertNotIn("trip_id", snapshot["vehicles"][0])
+        v.position.speed = 0
+        write_poll(self.container, feed, "b" * 64, now, schema=VICTORIA_POLL)
+        self.assertEqual(latest_victoria(self.container, now)["vehicles"][0]["speed"], 0)
+        self.assertEqual(latest_victoria(self.container, now + timedelta(seconds=290))["vehicles"], [])
+        self.assertIsNone(latest_victoria(self.container, now + timedelta(seconds=301)))
 
     def test_victoria_speed_and_midnight(self):
         from download import download_positions
