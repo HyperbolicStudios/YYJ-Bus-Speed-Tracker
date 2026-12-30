@@ -80,8 +80,8 @@ footer a { color:#ced4da; text-underline-offset:3px }
 .unknown { --tone:#868c96 }
 i { display:inline-block; background:var(--tone); width:10px; height:10px; border-radius:50%; flex:none }
 .leaflet-marker-icon.bus-marker { background:none; border:none; display:grid; place-items:center }
-.pin { display:grid; place-items:center; min-width:26px; height:26px; padding:0 4px; color:#101419; font:800 12px/1 'DM Sans',system-ui,sans-serif; border-radius:50px; border:2px solid #15191e; background:var(--tone); box-shadow:0 2px 4px #0008; transition:scale .15s }
-.bus-marker.selected .pin,.bus-marker:hover .pin,.bus-marker:focus .pin { scale:1.18; outline:2px solid white; outline-offset:1px }
+.pin { pointer-events:none; width:9px; height:9px; box-sizing:content-box; border:1px solid #171923; background:var(--tone); border-radius:50%; transition:scale .15s }
+.bus-marker.selected .pin,.bus-marker:hover .pin,.bus-marker:focus .pin { scale:1.3; border-color:white; outline:1px solid white }
 #map .leaflet-control-attribution { background:#14181ee8; font-size:10px; color:#b8bec8; padding:2px 6px }
 #map .leaflet-control-attribution a { color:inherit }
 #map .leaflet-popup-content-wrapper,#map .leaflet-popup-tip { background:#1e2229; color:#fff }
@@ -125,7 +125,6 @@ i { display:inline-block; background:var(--tone); width:10px; height:10px; borde
   .key>span { gap:4px }
   footer { padding:10px 16px }
   #map .leaflet-control-attribution { font-size:9px; margin-bottom:7px }
-  .pin { min-width:24px; height:24px; font-size:11px; padding:0 3px }
 }
 @media (max-width:360px) {
   .key { gap:6px; padding:7px }

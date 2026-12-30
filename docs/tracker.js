@@ -106,7 +106,7 @@ function displayMarkers(buses) {
     const point = [bus.lat, bus.lon];
     let marker = markers.get(bus.key);
     if (!marker) {
-      const pin = el('span', 'pin', bus.route || '–');
+      const pin = el('span', 'pin');
       marker = L.marker(point, {
         icon: L.divIcon({className: 'bus-marker', html: pin, iconSize: [26, 26]}),
         riseOnHover: true,
@@ -121,7 +121,6 @@ function displayMarkers(buses) {
     node.setAttribute('aria-label', title);
     node.title = title;
     node.firstChild.className = 'pin ' + tone(bus.speed);
-    node.firstChild.textContent = bus.route || '–';
     if (selected === bus.key) popup.setLatLng(point).setContent(detail(bus));
   }
 }
