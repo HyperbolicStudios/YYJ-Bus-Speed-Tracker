@@ -21,6 +21,12 @@
 - The daily output collapses identical timed observations, keeps distinct stationary timestamps and retains all untimed observations. The snapshot log retains per-poll counts, not individual vehicle membership. Never apply age-based deletion to unverified polls.
 - Test with Azurite and `python -m unittest test_positions`. Include positions.py in the staged remote-build package.
 
+## Victoria collector
+
+- Use the same Function App and deployment workflow as Vancouver. `collect_victoria_positions` polls BC Transit operator 48 every 15 seconds around the clock, independently of TransLink. Use the private `vehicle-positions-vic` container. `VICTORIA_POSITIONS_CONTAINER` can override its name. The two cities require distinct containers.
+- `merge_victoria_positions` merges completed local dates at 07:30 UTC. Use `VICTORIA_POLL` for both individual polls and daily archives. `speed_mps` is measured in metres per second. Preserve reported zeros, missing speeds and changed speeds at the same timestamp. Leave Vancouver's schema unchanged.
+- Use `VICTORIA_POSITIONS_CONTAINER_URL` with a read/list SAS for `download_positions(..., victoria=True)`. Filter by collection date to include after-midnight service. Keep BC Transit IDs separate from TransLink IDs.
+
 ## Historical MongoDB
 
 - Default namespace: `vancouver_transit.vehicle_positions`. The companion `vehicle_positions_snapshots` collection stores `feed_hash`, `feed_timestamp`, `fetched_at`, and `vehicle_count` once per snapshot. The new writer marks a snapshot `complete` after acknowledged vehicle writes.

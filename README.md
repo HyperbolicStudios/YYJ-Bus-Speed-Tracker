@@ -22,9 +22,18 @@ For a fresh query, copy `.env.example` to `.env` and set `POSITIONS_CONTAINER_UR
 
 ## Vehicle position collector
 
-The collector reads only the live TransLink GTFS Realtime vehicle positions feed. It collects all routes every 15 seconds from 15:00 inclusive to 19:00 exclusive Vancouver time (UTC−07:00). That schedules 960 requests per day. Static schedules belong to the analysis notebook.
+The same Function App runs two independent fleet-wide collectors. Both use local Pacific dates (UTC−07:00), 15-second polling and the same archive layout. Static schedules belong to the analysis notebook.
 
-The private Azure Blob container `vehicle-positions-van` uses the Vancouver **fetch date** for each partition. For example, a poll at 18:00 on December 8 is already December 9 UTC.
+| Region | Feed | Private container | Local window | Daily merge |
+| --- | --- | --- | --- | --- |
+| Vancouver | TransLink | `vehicle-positions-van` | 15:00–19:00, 960 polls | 00:15 |
+| Greater Victoria | [BC Transit operator 48](https://bct.tmix.se/gtfs-realtime/vehicleupdates.pb?operatorIds=48) | `vehicle-positions-vic` | 24 hours, 5,760 polls | 00:30 |
+
+Victoria adds nullable `speed_mps` to each poll and daily file. This is the vehicle's [reported GTFS speed](https://gtfs.org/documentation/realtime/reference/#message-position). Multiply by 3.6 for km/h. Zero means stopped. Missing speed stays null. Changes in speed survive deduplication even if the GPS timestamp and coordinates match. Vancouver keeps its existing schema.
+
+To download Victoria data, set `VICTORIA_POSITIONS_CONTAINER_URL` in your ignored `.env` to a read/list container SAS URL and call `download_positions("95-VIC", "20261230", "20261230", victoria=True)` from `download.py`. Use the feed's raw route ID. Dates select local collection days, including after-midnight observations for the previous service date. The bundled Route 240 notebook remains Vancouver-specific.
+
+Each private Azure Blob container uses the Pacific **fetch date** for each partition. For example, a poll at 18:00 on December 8 is already December 9 UTC.
 
 | Path | Contents |
 | --- | --- |
@@ -40,12 +49,12 @@ For immediate analysis, `download.download_positions(route_id, start, end)` take
 
 ## Azure setup
 
-Use the existing Linux Flex Consumption app and its private host storage account. Create a private container called `vehicle-positions-van`. The collector defaults to `vehicle-positions-van`. Set `POSITIONS_CONTAINER` per Function App to override the destination for a separate city deployment. Use a separate container URL for each notebook. The app reads the existing `AzureWebJobsStorage` connection string and `TRANSLINK_API_KEY`. The connection must allow listing, reading, creating and deleting blobs. Keep the connection string in Azure. A notebook only needs a container SAS with read and list permissions.
+Use the existing Linux Flex Consumption app and its private host storage account. Create both private containers listed above. `VICTORIA_POSITIONS_CONTAINER` overrides the Victoria destination only. Keep the two names distinct. Use `POSITIONS_CONTAINER` to override the Vancouver destination only. Use a separate container URL for each notebook. The app reads the existing `AzureWebJobsStorage` connection string and `TRANSLINK_API_KEY`. The connection must allow listing, reading, creating and deleting blobs. Keep the connection string in Azure. A notebook only needs a container SAS with read and list permissions.
 
-The GitHub workflow stages `host.json`, `function_app.py`, `scraper.py`, `positions.py` and the requirements above the notebook marker. Pushing to `codex/vancouverr` deploys via remote build. Verify both timers under **Functions**, check the first poll log and open a poll Parquet. After the first merge, check the daily positions and snapshot log for the same date. Retire the MongoDB settings once the new deployment is verified.
+The GitHub workflow stages `host.json`, `function_app.py`, `scraper.py`, `positions.py` and the requirements above the notebook marker. Pushing to `codex/vancouverr` deploys via remote build. Verify both polling timers and both daily merge timers under **Functions**, check the first poll log and open a poll Parquet. After the first merge, check the daily positions and snapshot log for the same date. Retire the MongoDB settings once the new deployment is verified.
 
 ## Local checks
 
 Install `python -m pip install -r requirements.txt` with Python 3.12. Run `python scraper.py` with the API key in your environment for a single read-only poll. Use the BC Transit switch shown by `python scraper.py --help` for a keyless test.
 
-Start Azurite Blob on its default loopback port and run `python -m unittest test_positions`. The tests use unique disposable emulator containers and synthetic observations. To run the timers with Azure Functions Core Tools, start all Azurite services, create the private `vehicle-positions-van` container in Azurite, copy `local.settings.example.json` to `local.settings.json`, supply the API key and run `func start`. The peak-window gate applies locally too.
+Start Azurite Blob on its default loopback port and run `python -m unittest test_positions`. The tests use unique disposable emulator containers and synthetic observations. To run the timers with Azure Functions Core Tools, start all Azurite services, create both private containers in Azurite, copy `local.settings.example.json` to `local.settings.json`, supply the API key and run `func start`. The Vancouver peak-window gate applies locally too. Victoria polls BC Transit without a key, including outside Vancouver hours.

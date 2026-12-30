@@ -4,6 +4,7 @@
     "AzureWebJobsStorage": "UseDevelopmentStorage=true",
     "FUNCTIONS_WORKER_RUNTIME": "python",
     "POSITIONS_CONTAINER": "vehicle-positions-van",
+    "VICTORIA_POSITIONS_CONTAINER": "vehicle-positions-vic",
     "TRANSLINK_API_KEY": ""
   }
 }

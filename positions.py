@@ -31,6 +31,7 @@ POLL = pa.schema([
     ("feed_timestamp", UTC_TIME),
     ("fetched_at", UTC_TIME),
 ])
+VICTORIA_POLL = POLL.append(pa.field("speed_mps", pa.float32()))
 LOG = pa.schema([
     ("blob", pa.string()),
     ("etag", pa.string()),
@@ -54,7 +55,7 @@ def decode(data, schema):
     return table
 
 
-def write_poll(container, feed, feed_id, fetched_at):
+def write_poll(container, feed, feed_id, fetched_at, *, schema=POLL):
     rows = []
     for doc in vehicle_documents(feed, feed_id, fetched_at):
         trip = doc.get("trip", {})
@@ -68,6 +69,7 @@ def write_poll(container, feed, feed_id, fetched_at):
             "vehicle_timestamp": doc["vehicle_timestamp"],
             "latitude": position.get("latitude"),
             "longitude": position.get("longitude"),
+            "speed_mps": position.get("speed"),
             "snapshot_id": feed_id,
             "feed_timestamp": doc["feed_timestamp"],
             "fetched_at": fetched_at,
@@ -84,7 +86,7 @@ def write_poll(container, feed, feed_id, fetched_at):
     day = fetched_at.astimezone(VANCOUVER).date()
     stamp = fetched_at.astimezone(timezone.utc).strftime("%H%M%S%fZ")
     name = f"polls/date={day}/{stamp}_{feed_id}.parquet"
-    payload = encode(pa.Table.from_pylist(rows, schema=POLL))
+    payload = encode(pa.Table.from_pylist(rows, schema=schema))
     try:
         container.upload_blob(name, payload, metadata=metadata, overwrite=False)
     except ResourceExistsError:
@@ -101,7 +103,8 @@ def distinct_positions(table):
     table = table.sort_by([("fetched_at", "ascending")])
     index = pa.array(range(len(table)), type=pa.int64())
     untimed = pc.if_else(pc.is_null(table["vehicle_timestamp"]), index, -1)
-    keys = table.select(OBSERVATION.names).append_column("untimed", untimed)
+    # Treat a corrected speed as a different observation, even at the same GPS time.
+    keys = table.drop(["snapshot_id", "feed_timestamp", "fetched_at"]).append_column("untimed", untimed)
     groups = keys.append_column("row", index).group_by(keys.column_names, use_threads=False).aggregate(
         [("row", "min")]
     )
@@ -120,7 +123,7 @@ def pending_days(container, today):
     return sorted(dates)
 
 
-def read_poll(container, blob):
+def read_poll(container, blob, schema):
     meta = blob.metadata
     feed_time = meta["feed_timestamp"]
     record = {
@@ -134,7 +137,7 @@ def read_poll(container, blob):
     data = container.download_blob(
         blob.name, etag=blob.etag, match_condition=MatchConditions.IfNotModified
     ).readall()
-    table = decode(data, POLL)
+    table = decode(data, schema)
     if len(table) != record["vehicle_count"] or pc.any(
         pc.not_equal(table["snapshot_id"], record["snapshot_id"])
     ).as_py():
@@ -153,7 +156,7 @@ def verified_upload(container, name, table, metadata=None):
     return digest
 
 
-def merge_day(container, day):
+def merge_day(container, day, *, schema=POLL):
     prefix = f"polls/date={day}/"
     polls = sorted(
         (blob for blob in container.list_blobs(name_starts_with=prefix, include=["metadata"])
@@ -178,10 +181,10 @@ def merge_day(container, day):
             raise ValueError(f"Unmerged or modified polls for {day}. Retaining all remaining inputs.")
     else:
         with ThreadPoolExecutor(max_workers=8) as pool:
-            results = list(pool.map(lambda blob: read_poll(container, blob), polls))
+            results = list(pool.map(lambda blob: read_poll(container, blob, schema), polls))
         records, tables = zip(*results)
         snapshots = pa.Table.from_pylist(records, schema=LOG).sort_by([("fetched_at", "ascending")])
-        positions = distinct_positions(pa.concat_tables(tables))
+        positions = distinct_positions(pa.concat_tables(tables).combine_chunks())
         positions = positions.sort_by([(key, "ascending") for key in
                                        ("route_id", "service_date", "trip_id", "vehicle_timestamp")])
         # Publish the daily file last, so readers can switch over atomically.

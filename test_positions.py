@@ -1,9 +1,9 @@
 """Run with python -m unittest test_positions against a local Azurite Blob emulator."""
 
-import unittest
 import os
+import unittest
 from datetime import date, datetime, timedelta, timezone
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from uuid import uuid4
 
 import pyarrow as pa
@@ -11,7 +11,7 @@ from azure.storage.blob import ContainerClient, generate_container_sas
 from google.transit import gtfs_realtime_pb2
 
 from function_app import in_peak_window
-from positions import LOG, POLL, decode, distinct_positions, merge_day, pending_days, write_poll
+from positions import LOG, POLL, VICTORIA_POLL, decode, distinct_positions, merge_day, pending_days, write_poll
 
 DAY = date(2026, 12, 8)
 START = datetime(2026, 12, 8, 22, tzinfo=timezone.utc)
@@ -83,6 +83,46 @@ class BlobTests(unittest.TestCase):
             after = download_positions(route, "20261208", "20261208")
             self.assertEqual(len(before), 1)
             self.assertTrue(before.equals(after))
+
+    def test_vancouver_stays_on_its_original_schema(self):
+        feed = sample_feed()
+        feed.entity[0].vehicle.position.speed = 3.25
+        name, _ = write_poll(self.container, feed, "a" * 64, START)
+        self.assertNotIn("speed_mps", self.read(name, POLL)[0])
+
+    def test_victoria_speed_and_midnight(self):
+        from download import download_positions
+        from function_app import collect_victoria_positions
+
+        feed = sample_feed()
+        vehicle = feed.entity[0].vehicle
+        vehicle.trip.route_id = "95-VIC"
+        vehicle.trip.start_date = "20261207"
+        midnight = START - timedelta(hours=15)
+        with patch("function_app.storage", return_value=self.container) as client, patch(
+            "function_app.fetch_snapshot"
+        ) as fetch:
+            for i, speed in enumerate([None, 0.0, 10.5, 10.5]):
+                if speed is not None:
+                    vehicle.position.speed = speed
+                fetch.return_value = (feed, str(i) * 64, midnight + timedelta(seconds=15 * i))
+                collect_victoria_positions(Mock(past_due=False))
+            fetch.assert_called_with(bct=True)
+            client.assert_called_with("vehicle-positions-vic")
+
+        token = generate_container_sas(
+            self.container.account_name, self.container.container_name,
+            account_key=self.container.credential.account_key,
+            permission="rl", expiry=datetime.now(timezone.utc) + timedelta(minutes=10),
+        )
+        with patch.dict(os.environ, {"VICTORIA_POSITIONS_CONTAINER_URL": self.container.url + "?" + token}):
+            before = download_positions("95-VIC", "20261208", "20261208", victoria=True)
+            merge_day(self.container, DAY, schema=VICTORIA_POLL)
+            after = download_positions("95-VIC", "20261208", "20261208", victoria=True)
+            self.assertTrue(before.equals(after))
+        self.assertEqual([r["speed_mps"] for r in self.read(DAILY, VICTORIA_POLL)], [None, 0.0, 10.5])
+        self.assertEqual(len(self.read(SNAPSHOTS, LOG)), 4)
+        self.assertNotIn("speed_mps", POLL.names)
 
     def test_repeated_polls_and_empty_snapshot(self):
         feed = sample_feed()

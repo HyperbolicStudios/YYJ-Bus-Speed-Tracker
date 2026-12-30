@@ -15,23 +15,30 @@ import pyarrow.compute as pc
 from azure.core.exceptions import ResourceNotFoundError
 from azure.storage.blob import ContainerClient
 
-from positions import POLL, decode, distinct_positions
+from positions import POLL, VICTORIA_POLL, decode, distinct_positions
 
 DATA = Path(__file__).parent / "data"
 GTFS_URL = "https://gtfs-static.translink.ca/gtfs/google_transit.zip"
 
 
-def download_positions(route_id, start, end):
-    """Read verified days or the individual polls still available before the merge."""
+def download_positions(route_id, start, end, *, victoria=False):
+    """Read daily archives or live polls. Victoria uses collection dates and includes speed_mps."""
     load_dotenv(DATA.parent / ".env")
-    container = ContainerClient.from_container_url(os.environ["POSITIONS_CONTAINER_URL"])
+    setting = "VICTORIA_POSITIONS_CONTAINER_URL" if victoria else "POSITIONS_CONTAINER_URL"
+    schema = VICTORIA_POLL if victoria else POLL
+    container = ContainerClient.from_container_url(os.environ[setting])
     fields = ["trip_id", "vehicle_id", "service_date", "vehicle_timestamp", "latitude", "longitude"]
 
+    if victoria:
+        fields.extend(["route_id", "trip_start_time", "speed_mps"])
+
     def read_route(name):
-        table = decode(container.download_blob(name).readall(), POLL)
-        matching = pc.and_(pc.equal(table["route_id"], str(route_id)),
-                           pc.and_(pc.greater_equal(table["service_date"], start),
-                                   pc.less_equal(table["service_date"], end)))
+        table = decode(container.download_blob(name).readall(), schema)
+        matching = pc.equal(table["route_id"], str(route_id))
+        # Victoria runs through midnight. Include trips from the previous service day.
+        if not victoria:
+            matching = pc.and_(matching, pc.and_(pc.greater_equal(table["service_date"], start),
+                                                 pc.less_equal(table["service_date"], end)))
         return table.filter(matching)
 
     tables = []
