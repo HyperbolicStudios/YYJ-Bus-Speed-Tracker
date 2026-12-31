@@ -109,19 +109,6 @@ section {
 }
 #map .leaflet-popup-content-wrapper { border-radius: 3px }
 #map .leaflet-popup-content { margin: 12px 24px 12px 14px; font: 14px/1.6 Arial, sans-serif }
-#refreshButton {
-  display: block;
-  margin: 24px auto 0;
-  background: #dedede;
-  color: #111;
-  width: clamp(135px, 20%, 275px);
-  height: 64px;
-  border: 0;
-  cursor: pointer;
-  font: inherit;
-}
-#refreshButton:hover { background: #ccc }
-#refreshButton:active { background: #bbb }
 #updated { text-align: center; font-size: 13px; color: #474747; margin: 8px 0 }
 #about { margin: 35px 10% 60px }
 p { margin: 8px 0 }
@@ -141,6 +128,5 @@ footer { justify-content: center; font: inherit; padding: 35px 0 }
     flex-direction: row-reverse;
   }
   .scale span { margin: 16px -6px 0; font-size: 11px }
-  #refreshButton { margin-top: 12px; height: 48px }
   #about { margin: 26px 5% 40px; font-size: 14px }
 }

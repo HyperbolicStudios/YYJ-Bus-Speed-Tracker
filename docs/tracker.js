@@ -8,10 +8,9 @@ const clock = new Intl.DateTimeFormat('en-CA', {
 const mobile = matchMedia('(max-width:760px)');
 const camera = [48.445, -123.373];
 if (!window.L) {
-  $('notice').textContent = 'The map library could not load. Tap refresh to retry.';
+  $('notice').textContent = 'The map library could not load. Reload the page to retry.';
   $('notice').hidden = false;
   $('updated').textContent = 'Offline';
-  $('refreshButton').onclick = () => location.reload();
   throw new Error('Leaflet unavailable');
 }
 const map = L.map('map', {
@@ -143,7 +142,6 @@ function status() {
 async function refresh() {
   if (loading || document.hidden) return;
   loading = true;
-  $('refreshButton').textContent = 'Updating…';
   try {
     const response = await fetch(endpoint, {cache:'no-store', signal:AbortSignal.timeout(10000)});
     if (!response.ok) throw new Error('No live snapshot');
@@ -159,12 +157,10 @@ async function refresh() {
     failed = true;
   } finally {
     loading = false;
-    $('refreshButton').textContent = 'Update';
     status();
   }
 }
 
-$('refreshButton').onclick = refresh;
 const menu = $('menu');
 document.addEventListener('click', e => {
   if (!e.target.closest('summary')) menu.open = false;
